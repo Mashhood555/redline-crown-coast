@@ -67,3 +67,9 @@ CLAUDE.local.md
 # Crash reports
 crashlytics-build.properties
 *.stackdump
+
+# Unity Version Control (Plastic SCM)
+.plastic/
+CrownCoast/ignore.conf
+CrownCoast/hidden_changes.conf
+CrownCoast/cloaked.conf
