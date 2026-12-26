@@ -99,12 +99,41 @@ namespace Redline.Vehicle
         public float handbrakeTorque = 5000f;
         [Tooltip("Brake torque holding the car still when parked (no input, nearly stopped).")]
         public float parkingBrakeTorque = 2500f;
-        [Tooltip("Braking slip ratio above which ABS releases the brake.")]
+        [Tooltip("Braking slip ratio ABS holds each wheel at (tyre grip peaks at forwardFriction.extremumSlip).")]
         public float absSlipThreshold = 0.30f;
+        [Tooltip("How fast ABS releases and reapplies (trim units per second).")]
+        public float absReleaseRate = 8f;
+        public float absReapplyRate = 6f;
+        [Tooltip("Limits of the ABS trim on the estimated tyre capacity (1 = load x radius x peak grip).")]
+        public float absTrimMin = 0.4f;
+        public float absTrimMax = 1.3f;
+        [Tooltip("ABS brake limit on grass, on top of the grass grip (the grass drag already slows the car a lot).")]
+        [Range(0.3f, 1f)] public float absGrassScale = 0.72f;
         [Tooltip("Brake torque rises from x1 at the start speed to this multiplier at the end speed.")]
-        public float brakeBoostMax = 1.25f;
+        public float brakeBoostMax = 2.8f;
         public float brakeBoostStartKmh = 100f;
-        public float brakeBoostEndKmh = 250f;
+        public float brakeBoostEndKmh = 160f;
+
+        [Header("High-speed braking (foot brake only)")]
+        [Tooltip("Forward tyre grip multiplier while braking: x1 at the start speed, this at the end speed. Sideways grip is unchanged.")]
+        public float brakeGripMax = 1.5f;
+        public float brakeGripStartKmh = 100f;
+        public float brakeGripEndKmh = 250f;
+        [Tooltip("Air brake fades in between these speeds; its force then grows with speed squared.")]
+        public float airBrakeStartKmh = 120f;
+        public float airBrakeFullKmh = 160f;
+        [Tooltip("Extra Cd x area and Cl x area (m2), applied at the centre of mass.")]
+        public float airBrakeDragArea = 2.2f;
+        public float airBrakeDownforceArea = 2.0f;
+        [Tooltip("Time to blend the braking bonuses in and out (s).")]
+        public float brakeBlendTime = 0.1f;
+        [Tooltip("Extra yaw damping while braking (Nm per rad/s of yaw beyond what the steering asks for).")]
+        public float brakeStabilityGain = 12000f;
+
+        [Header("Brake lights (multipliers on the rear light material)")]
+        public float tailLightEmission = 0.35f;
+        public float tailLightColor = 0.5f;
+        public float brakeLightEmission = 4f;
 
         [Header("Steering")]
         public float maxSteerAngle = 34f;

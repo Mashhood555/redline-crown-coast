@@ -31,6 +31,7 @@ namespace Redline.Vehicle
             sb.Append(vehicle.Rpm.ToString("0")).Append(" rpm\n");
             sb.Append("Drift ").Append(vehicle.DriftAngle.ToString("0")).Append("°\n");
             sb.Append((1f / smoothedDt).ToString("0")).Append(" FPS");
+            if (vehicle.IsAbsActive) sb.Append("\nABS");
             text = sb.ToString();
         }
 
@@ -42,7 +43,7 @@ namespace Redline.Vehicle
                 style = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold };
                 style.normal.textColor = Color.white;
             }
-            GUI.Label(new Rect(16f, 12f, 260f, 140f), text, style);
+            GUI.Label(new Rect(16f, 12f, 260f, 170f), text, style);
         }
     }
 }

@@ -23,6 +23,7 @@ namespace Redline.EditorTools
 
         const string SkidShaderPath = "Assets/Materials/Vehicles/Skidmark.shader";
         const string SkidMaterialPath = "Assets/Materials/Vehicles/Skidmark.mat";
+        const string RearLightMaterialPath = "Assets/Materials/Vehicles/Aventador/RL_Light_Rear.mat";
         const string BlurProfilePath = "Assets/Settings/SpeedBlurProfile.asset";
 
         static readonly string[] Corners = { "FL", "FR", "RL", "RR" };
@@ -142,6 +143,8 @@ namespace Redline.EditorTools
                     e.FindPropertyRelative("spin").objectReferenceValue = spinVis[i];
                 }
                 so.FindProperty("steeringWheel").objectReferenceValue = model.Find("SteeringWheel");
+                so.FindProperty("vehicle").objectReferenceValue = controller;
+                AssignBrakeLight(so, model);
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 so = new SerializedObject(readout);
@@ -246,6 +249,19 @@ namespace Redline.EditorTools
             EditorUtility.SetDirty(camT.gameObject);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        static void AssignBrakeLight(SerializedObject visuals, Transform model)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(RearLightMaterialPath);
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (System.Array.IndexOf(renderer.sharedMaterials, material) < 0) continue;
+                visuals.FindProperty("brakeLightRenderer").objectReferenceValue = renderer;
+                visuals.FindProperty("brakeLightMaterial").objectReferenceValue = material;
+                return;
+            }
+            Debug.LogError("[VehicleRigSetup] No renderer uses " + RearLightMaterialPath);
         }
 
         static Material LoadOrCreateSkidMaterial()

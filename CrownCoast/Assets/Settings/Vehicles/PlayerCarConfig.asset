@@ -143,9 +143,26 @@ MonoBehaviour:
   handbrakeTorque: 5000
   parkingBrakeTorque: 2500
   absSlipThreshold: 0.3
-  brakeBoostMax: 1.25
+  absReleaseRate: 8
+  absReapplyRate: 6
+  absTrimMin: 0.4
+  absTrimMax: 1.3
+  absGrassScale: 0.72
+  brakeBoostMax: 2.8
   brakeBoostStartKmh: 100
-  brakeBoostEndKmh: 250
+  brakeBoostEndKmh: 160
+  brakeGripMax: 1.5
+  brakeGripStartKmh: 100
+  brakeGripEndKmh: 250
+  airBrakeStartKmh: 120
+  airBrakeFullKmh: 160
+  airBrakeDragArea: 2.2
+  airBrakeDownforceArea: 2
+  brakeBlendTime: 0.1
+  brakeStabilityGain: 12000
+  tailLightEmission: 0.35
+  tailLightColor: 0.5
+  brakeLightEmission: 4
   maxSteerAngle: 34
   minSteerAngle: 9
   steerFullSpeedKmh: 200

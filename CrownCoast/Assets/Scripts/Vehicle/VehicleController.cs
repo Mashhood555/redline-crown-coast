@@ -27,7 +27,10 @@ namespace Redline.Vehicle
         readonly float[] forwardSlip = new float[4];
         readonly float[] compression = new float[4];   // 0 = fully extended, 1 = fully compressed
         readonly Vector3[] wheelPos = new Vector3[4];
-        readonly float[] absFactor = { 1f, 1f, 1f, 1f };
+        readonly float[] absTrim = { 1f, 1f, 1f, 1f };
+        readonly bool[] absHolding = new bool[4];
+        readonly float[] wheelLoad = new float[4];        // suspension load (N)
+        float brakeBlend;   // 0..1, fades the foot-brake bonuses in and out
 
         // Surface under each wheel. The component is looked up only when the wheel's collider changes.
         readonly Collider[] groundCollider = new Collider[4];
@@ -65,6 +68,12 @@ namespace Redline.Vehicle
         public float Rpm => engine != null ? engine.Rpm : 0f;
         public int Gear => engine != null ? engine.Gear : 1;
         public float SteerAngle => steerAngle;
+        /// <summary>Foot brake as the physics sees it, 0..1.</summary>
+        public float BrakeInput => brakeInput;
+        /// <summary>True while ABS is holding any wheel back.</summary>
+        public bool IsAbsActive => absHolding[FL] || absHolding[FR] || absHolding[RL] || absHolding[RR];
+        /// <summary>Foot brake applied; never true for the handbrake or for S driving in reverse.</summary>
+        public bool BrakeLightOn => brakeInput > 0.05f;
         public float TractionCutFactor => tcFactor;
         public float RearGripScale => rearGrip;
         public bool IsDonut => donut;
@@ -156,10 +165,12 @@ namespace Redline.Vehicle
             UpdateDriftMode(dt, handbrake);
             UpdateSteering(dt);
             UpdateRearGrip(dt, handbrake);
+            UpdateBrakeBlend(dt, handbrake);
             UpdateTyreFriction();
             UpdateDrivetrain(dt);
             UpdateBrakes(dt, handbrake);
             ApplyAero();
+            ApplyAirBrake();
             ApplyGrassResistance();
             ApplyAntiRoll();
             ApplyStability(handbrake);
@@ -175,6 +186,7 @@ namespace Redline.Vehicle
                 var w = wheels[i];
                 grounded[i] = w.GetGroundHit(out WheelHit hit);
                 forwardSlip[i] = grounded[i] ? hit.forwardSlip : 0f;
+                wheelLoad[i] = grounded[i] ? Mathf.Lerp(wheelLoad[i], hit.force, 0.5f) : 0f;
                 if (grounded[i]) SampleSurface(i, hit.collider);
                 w.GetWorldPose(out Vector3 pos, out _);
                 wheelPos[i] = pos;
@@ -373,7 +385,18 @@ namespace Redline.Vehicle
             rearForwardGrip = Mathf.MoveTowards(rearForwardGrip, forward, dt * (forward < rearForwardGrip ? config.gripDropRate : restore));
         }
 
-        /// <summary>Writes each wheel's friction curves: rear drift grip times surface grip.</summary>
+        void UpdateBrakeBlend(float dt, bool handbrake)
+        {
+            bool braking = brakeInput > 0.05f && ForwardSpeed > 1f && !handbrake && !drifting && !donut;
+            brakeBlend = Mathf.MoveTowards(brakeBlend, braking ? brakeInput : 0f, dt / Mathf.Max(0.01f, config.brakeBlendTime));
+        }
+
+        /// <summary>Forward-only grip bonus under high-speed braking.</summary>
+        float BrakeGripBonus() =>
+            (config.brakeGripMax - 1f) * brakeBlend
+            * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(config.brakeGripStartKmh, config.brakeGripEndKmh, SpeedKmh));
+
+        /// <summary>Writes each wheel's friction curves: rear drift grip times surface grip, plus the braking bonus.</summary>
         void UpdateTyreFriction()
         {
             for (int i = 0; i < 4; i++)
@@ -381,7 +404,8 @@ namespace Redline.Vehicle
                 bool front = i < 2;
                 float onSurface = Mathf.Lerp(1f, config.grassGrip, grassBlend[i]);
                 float side = (front ? 1f : rearGrip) * onSurface;
-                float forward = (front ? 1f : rearForwardGrip) * onSurface;
+                float grassScale = Mathf.Lerp(1f, config.grassGrip, grassBlend[i]);
+                float forward = (front ? 1f : rearForwardGrip) * onSurface * (1f + BrakeGripBonus() * grassScale);
 
                 if (!Mathf.Approximately(side, appliedSideGrip[i]))
                 {
@@ -441,16 +465,36 @@ namespace Redline.Vehicle
 
             for (int i = 0; i < 4; i++)
             {
-                // Simple ABS: release a wheel that is locking up (braking slip beyond the threshold).
-                float lockSlip = -forwardSlip[i] * moveSign;
-                bool locking = Speed > 3f && grounded[i] && brakeInput > 0.01f && lockSlip > config.absSlipThreshold;
-                absFactor[i] = Mathf.MoveTowards(absFactor[i], locking ? 0.2f : 1f, dt * (locking ? 15f : 6f));
-
                 bool front = i < 2;
-                float t = brakeInput * boost * (front ? config.frontBrakeTorque : config.rearBrakeTorque) * absFactor[i];
+                float t = brakeInput * boost * (front ? config.frontBrakeTorque : config.rearBrakeTorque);
+                t = ApplyAbs(i, t, moveSign, dt);
                 if (!front && handbrake) t += handbrakeTorque;
                 wheels[i].brakeTorque = t + park;
             }
+        }
+
+        /// <summary>
+        /// Per-wheel ABS. The foot brake is capped at what the tyre can take under its current load, and the cap is
+        /// trimmed continuously to hold the slip near the grip peak, so it never switches on and off.
+        /// </summary>
+        float ApplyAbs(int i, float requested, float moveSign, float dt)
+        {
+            absHolding[i] = false;
+            if (requested <= 0f || Speed <= 3f || !grounded[i])
+            {
+                absTrim[i] = 1f;
+                return requested;
+            }
+
+            float error = Mathf.Clamp((config.absSlipThreshold + forwardSlip[i] * moveSign) / config.absSlipThreshold, -1f, 1f);
+            float rate = error < 0f ? config.absReleaseRate : config.absReapplyRate;
+            absTrim[i] = Mathf.Clamp(absTrim[i] + error * rate * dt, config.absTrimMin, config.absTrimMax);
+
+            float peakGrip = config.forwardFriction.extremumValue * config.forwardFriction.stiffness * appliedForwardGrip[i];
+            float cap = wheelLoad[i] * wheels[i].radius * peakGrip * absTrim[i] * Mathf.Lerp(1f, config.absGrassScale, grassBlend[i]);
+            if (cap >= requested) return requested;
+            absHolding[i] = true;
+            return cap;
         }
 
         // ---------------------------------------------------------------- aero, anti-roll, stability
@@ -461,6 +505,19 @@ namespace Redline.Vehicle
             float q = 0.5f * config.airDensity * Speed * Speed;
             body.AddForce(-body.linearVelocity / Speed * (q * config.dragArea));
             body.AddForce(-transform.up * (q * config.downforceArea));
+        }
+
+        /// <summary>Extra drag and downforce while braking fast, both at the centre of mass so the car doesn't pitch.</summary>
+        void ApplyAirBrake()
+        {
+            float amount = brakeBlend * Mathf.InverseLerp(config.airBrakeStartKmh, config.airBrakeFullKmh, SpeedKmh);
+            if (amount <= 0f) return;
+            float onGrass = 0.25f * (grassBlend[FL] + grassBlend[FR] + grassBlend[RL] + grassBlend[RR]);
+            amount *= Mathf.Lerp(1f, config.grassGrip, onGrass);
+
+            float q = 0.5f * config.airDensity * Speed * Speed * amount;
+            body.AddForce(-body.linearVelocity / Speed * (q * config.airBrakeDragArea));
+            body.AddForce(-transform.up * (q * config.airBrakeDownforceArea));
         }
 
         /// <summary>Drag through the centre of mass, so it slows the car without turning it.</summary>
@@ -510,7 +567,9 @@ namespace Redline.Vehicle
                              * Mathf.InverseLerp(config.handbrakeRearGrip, 1f, rearGrip)
                              * Mathf.Clamp01((Speed - 3f) / 10f)
                              * (1f - powerBlend);
-            body.AddTorque(-transform.up * (error * config.stabilityGain * strength));
+            // Under braking the rear is light, so excess yaw gets extra damping (brakeBlend is 0 with the handbrake or drifting).
+            float gain = config.stabilityGain * strength + config.brakeStabilityGain * brakeBlend;
+            body.AddTorque(-transform.up * (error * gain));
         }
 
         // ---------------------------------------------------------------- reset / teleport
@@ -547,11 +606,13 @@ namespace Redline.Vehicle
             engine.Reset();
             steerInput = 0f; steerAngle = 0f; tcFactor = 1f; driftBlend = 0f;
             reverseMode = false; rearGrip = 1f; rearForwardGrip = 1f;
-            donut = false; drifting = false; powerBlend = 0f;
+            donut = false; drifting = false; powerBlend = 0f; brakeBlend = 0f;
             handbrakeArm = 0f; driftLowTimer = 0f; recoveryTimer = 0f; previousDriftAngle = 0f; slipRate = 0f;
             for (int i = 0; i < 4; i++)
             {
-                absFactor[i] = 1f;
+                absTrim[i] = 1f;
+                absHolding[i] = false;
+                wheelLoad[i] = 0f;
                 grassBlend[i] = 0f;
                 appliedSideGrip[i] = appliedForwardGrip[i] = -1f;
             }

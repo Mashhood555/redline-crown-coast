@@ -72,8 +72,11 @@ namespace Redline.Vehicle
             SetGround(SurfaceType.Asphalt);
             yield return Guard("Rest / wheels", Rest(), 20f);
             yield return Guard("Acceleration and gears", Acceleration(), 120f);
-            yield return Guard("Braking 100-0", Braking(100f, 32f, 26f), 40f);
-            yield return Guard("Braking 200-0", Braking(200f, 105f, 0f), 60f);
+            yield return Guard("Braking 100-0", Braking(100f, 29f, 24f), 40f);
+            yield return Guard("Braking 200-0", Braking(200f, 75f, 0f), 60f);
+            yield return Guard("Braking 300-0", Braking(300f, 145f, 0f), 90f);
+            yield return Guard("Full braking with half steering at 200", BrakeAndSteer(), 60f);
+            yield return Guard("Light braking into a corner at 120", CornerBraking(), 60f);
             yield return Guard("Full steering at 100", Steering(), 60f);
             yield return Guard("Reverse", Reverse(), 30f);
             yield return Guard("Donut", Donut(), 20f);
@@ -87,7 +90,10 @@ namespace Redline.Vehicle
             yield return Guard("Grass full throttle", GrassThrottle(), 60f);
             yield return Guard("Asphalt to grass at 100", GrassCrossing(), 30f);
             yield return Guard("Grass tyre marks", GrassDonut(), 20f);
+            yield return Guard("Grass braking 100-0", GrassBraking(), 40f);
             Time.timeScale = 1f;
+            yield return Guard("Brake input delay (S key)", BrakeDelay(), 20f);
+            yield return Guard("Brake lights", BrakeLights(), 40f);
             yield return Guard("Reset", ResetTest(), 20f);
             yield return Guard("Camera switch", CameraSwitch(), 20f);
             yield return Guard("Speed camera", SpeedCamera(), 60f);
@@ -374,28 +380,185 @@ namespace Redline.Vehicle
             Result("Grass tyre marks (colour: check by eye)", "> 0", (skid.SectionsWritten - marks) + " sections", skid.SectionsWritten > marks);
         }
 
+        float asphaltStop100;
+
         IEnumerator Braking(float from, float maxDistance, float minDistance)
         {
             yield return Place(0f, -6f);
             while (car.SpeedKmh < from + 1f) { Drive(1f); Wrap(); yield return step; }
-            float distance = 0f, maxYaw = 0f, startX = 0f, maxX = 0f;
+            WheelCollider[] wheels = car.GetComponentsInChildren<WheelCollider>();
+            float distance = 0f, maxYaw = 0f, startX = 0f, maxX = 0f, maxSlip = 0f, dive = 0f;
+            float startPitch = Mathf.DeltaAngle(0f, car.transform.eulerAngles.x);
+            int airborne = 0, steps = 0, absSteps = 0;
             bool measuring = false;
             while (car.ForwardSpeed > 1f)
             {
                 Drive(0f, 1f);
                 yield return step;
                 if (!measuring && car.SpeedKmh <= from) { measuring = true; startX = car.Body.position.x; }
+                dive = Mathf.Max(dive, Mathf.DeltaAngle(startPitch, car.transform.eulerAngles.x));
                 if (measuring)
                 {
                     distance += car.Speed * Time.fixedDeltaTime;
                     maxX = Mathf.Max(maxX, Mathf.Abs(car.Body.position.x - startX));
                     maxYaw = Mathf.Max(maxYaw, Mathf.Abs(car.Body.angularVelocity.y));
+                    if (car.Speed > 3f) maxSlip = Mathf.Max(maxSlip, Mathf.Abs(FullSlip()));
+                    foreach (WheelCollider w in wheels) if (!w.isGrounded) airborne++;
+                    steps++;
+                    if (car.IsAbsActive) absSteps++;
                 }
                 Wrap();
             }
-            string target = minDistance > 0f ? $"{F(minDistance, 0)}-{F(maxDistance, 0)} m, straight" : $"< {F(maxDistance, 0)} m, straight";
-            Result($"{F(from, 0)}-0 km/h", target, $"{F(distance)} m, sideways {F(maxX, 2)} m, yaw {F(maxYaw, 3)} rad/s",
-                   distance >= minDistance && distance <= maxDistance && maxX < 1.5f && maxYaw < 0.1f);
+            if (from == 100f) asphaltStop100 = distance;
+            string target = (minDistance > 0f ? $"{F(minDistance, 0)}-{F(maxDistance, 0)} m" : $"< {F(maxDistance, 0)} m") + ", straight";
+            Result($"{F(from, 0)}-0 km/h", target,
+                   $"{F(distance)} m, sideways {F(maxX, 2)} m, slip {F(maxSlip)} deg, yaw {F(maxYaw, 3)} rad/s, airborne wheel steps {airborne}, " +
+                   $"ABS {F(100f * absSteps / Mathf.Max(1, steps), 0)} %, nose dive {F(dive, 2)} deg",
+                   distance >= minDistance && distance <= maxDistance && maxX < 0.5f && maxYaw < 0.1f && airborne == 0);
+        }
+
+        /// <summary>Off the straight (ground set to asphalt), so there is room to turn.</summary>
+        IEnumerator BrakeAndSteer()
+        {
+            yield return Place(-300f, -350f);
+            while (car.SpeedKmh < 201f) { Drive(1f); yield return step; }
+            float yaw = car.transform.eulerAngles.y, turned = 0f, peak = 0f, t0 = Time.time;
+            while (car.Speed > 3f && Time.time - t0 < 10f)
+            {
+                Drive(0f, 1f, 0.5f);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+                float now = car.transform.eulerAngles.y;
+                turned += Mathf.DeltaAngle(yaw, now);
+                yaw = now;
+            }
+            Result("200 full brake + half steer", "turns, slip < 15 deg", $"turned {F(turned, 0)} deg, peak slip {F(peak)} deg",
+                   turned > 15f && peak < 15f);
+        }
+
+        IEnumerator CornerBraking()
+        {
+            yield return Place(-300f, -200f);
+            yield return Cruise(120f);
+            float peak = 0f, yawBefore = 0f, yawBraking = 0f;
+            for (float end = Time.time + 1.5f; Time.time < end;) { Drive(0.5f, 0f, 0.3f); yield return step; }
+            yawBefore = Mathf.Abs(car.Body.angularVelocity.y);
+            for (float end = Time.time + 2f; Time.time < end;)
+            {
+                Drive(0f, 0.3f, 0.3f);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+                yawBraking = Mathf.Max(yawBraking, Mathf.Abs(car.Body.angularVelocity.y));
+            }
+            Result("Light brake into corner at 120", "no snap or spin: slip < 15 deg, yaw < 1.2 rad/s",
+                   $"peak slip {F(peak)} deg, yaw {F(yawBefore, 2)} -> max {F(yawBraking, 2)} rad/s, end {F(car.SpeedKmh, 0)} km/h",
+                   peak < 15f && yawBraking < 1.2f);
+        }
+
+        IEnumerator GrassBraking()
+        {
+            yield return Place(-300f, -200f);
+            car.Body.linearVelocity = car.transform.forward * (115f / 3.6f);
+            Drive(0.2f);
+            yield return step;   // so the speed telemetry sees the new velocity
+            while (car.SpeedKmh > 104f) { Drive(0.2f); yield return step; }   // wheels spin up, car settles
+            float distance = 0f, peak = 0f, t0 = Time.time;
+            while (car.ForwardSpeed > 1f && Time.time - t0 < 15f)
+            {
+                Drive(0f, 1f);
+                yield return step;
+                if (car.SpeedKmh <= 100f) distance += car.Speed * Time.fixedDeltaTime;
+                if (car.Speed > 3f) peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+            }
+            Result("Grass 100-0 km/h", "clearly longer than asphalt (> 1.4x), no spin",
+                   $"{F(distance)} m ({F(distance / Mathf.Max(1f, asphaltStop100), 2)}x asphalt), peak slip {F(peak)} deg, grass {F(Grass(), 2)}",
+                   asphaltStop100 > 0f && distance > 1.4f * asphaltStop100 && peak < 15f && Grass() > 0.99f);
+        }
+
+        /// <summary>Presses S on a virtual keyboard and counts game time until the physics sees full brake.</summary>
+        IEnumerator BrakeDelay()
+        {
+            yield return Place(0f, -6f);
+            yield return Cruise(100f);
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editorBehaviour = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>("RedlineTestKeyboard");
+            try
+            {
+                input.ClearOverride();
+                for (int i = 0; i < 30; i++) yield return null;   // adding a device can stall a frame
+                float pressed = Time.time, delay = -1f, torqueAt = 0f;
+                int pressedFrame = Time.frameCount;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.S));
+                while (Time.time - pressed < 1f)
+                {
+                    yield return null;
+                    if (car.BrakeInput >= 0.99f) { delay = Time.time - pressed; break; }
+                }
+                int frames = Time.frameCount - pressedFrame;
+                float frameMs = frames > 0 ? (Time.time - pressed) * 1000f / frames : 0f;
+                WheelCollider front = car.GetComponentInChildren<WheelCollider>();
+                torqueAt = front.brakeTorque;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                Result("S key to full brake", "< 0.1 s", delay < 0f ? "not reached" : $"{F(delay * 1000f, 0)} ms ({frames} rendered frames at {F(frameMs, 0)} ms each, front torque {F(torqueAt, 0)} Nm)",
+                       delay >= 0f && delay <= 0.1f);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorBehaviour;
+            }
+        }
+
+        /// <summary>Emission brightness of the rear light surfaces as rendered (property block, else material).</summary>
+        float RearLightLevel()
+        {
+            var block = new MaterialPropertyBlock();
+            foreach (Renderer r in car.GetComponentsInChildren<Renderer>())
+            {
+                Material[] materials = r.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    if (materials[i] == null || materials[i].name != "RL_Light_Rear") continue;
+                    r.GetPropertyBlock(block, i);
+                    Color c = block.isEmpty ? materials[i].GetColor("_EmissionColor") : block.GetColor("_EmissionColor");
+                    return c.maxColorComponent;
+                }
+            }
+            throw new Exception("no RL_Light_Rear surface on the car");
+        }
+
+        IEnumerator Hold(float seconds, float throttle, float brake)
+        {
+            for (float end = Time.time + seconds; Time.time < end;) { Drive(throttle, brake); yield return step; }
+            yield return null;   // let LateUpdate catch up
+        }
+
+        IEnumerator BrakeLights()
+        {
+            yield return Place(0f, -6f);
+            float rest = RearLightLevel();
+            yield return Hold(3f, 1f, 0f);
+            float driving = RearLightLevel();
+            yield return Hold(0.4f, 0f, 1f);
+            float braking = RearLightLevel();
+            yield return Hold(0.4f, 0f, 0f);
+            float released = RearLightLevel();
+            yield return Place(0f, 100f);
+            yield return Hold(3f, 0f, 1f);
+            float reversing = RearLightLevel(), reverseKmh = -car.ForwardSpeed * 3.6f;
+            yield return Hold(0.3f, 1f, 0f);
+            float brakingInReverse = RearLightLevel();
+            bool pass = braking > 2f * released && Mathf.Approximately(driving, released) && Mathf.Approximately(rest, released)
+                        && Mathf.Approximately(reversing, released) && reverseKmh > 5f && brakingInReverse > 2f * released;
+            Result("Brake lights", "on with foot brake, off otherwise and in reverse",
+                   $"rest {F(rest, 2)}, driving {F(driving, 2)}, braking {F(braking, 2)}, released {F(released, 2)}, " +
+                   $"reversing with S {F(reversing, 2)}, W brake in reverse {F(brakingInReverse, 2)}", pass);
         }
 
         IEnumerator Steering()

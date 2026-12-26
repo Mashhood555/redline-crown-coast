@@ -23,6 +23,19 @@ namespace Redline.Vehicle
         [SerializeField] float steeringWheelRatio = 5f;
         [SerializeField] float steeringWheelLimit = 170f;
 
+        [Header("Brake lights")]
+        [SerializeField] VehicleController vehicle;
+        [SerializeField] Renderer brakeLightRenderer;
+        [Tooltip("The shared rear light material. Only used to find its slot and base colours; never edited.")]
+        [SerializeField] Material brakeLightMaterial;
+
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        MaterialPropertyBlock lightBlock;
+        int lightSlot = -1;
+        bool lightOn;
+
         Vector3[] restPosition;
         Quaternion[] restRotation;
         Quaternion[] spinRestRotation;
@@ -43,11 +56,34 @@ namespace Redline.Vehicle
                 spinRestRotation[i] = wheels[i].spin.localRotation;
             }
             if (steeringWheel != null) steeringRest = steeringWheel.localRotation;
+
+            if (vehicle != null && brakeLightRenderer != null && brakeLightMaterial != null)
+                lightSlot = System.Array.IndexOf(brakeLightRenderer.sharedMaterials, brakeLightMaterial);
+            if (lightSlot >= 0)
+            {
+                lightBlock = new MaterialPropertyBlock();
+                SetBrakeLight(false);
+            }
+        }
+
+        /// <summary>Per-renderer override of the rear light colours, so the shared material stays untouched.</summary>
+        void SetBrakeLight(bool on)
+        {
+            lightOn = on;
+            VehicleConfig config = vehicle.Config;
+            Color baseColor = brakeLightMaterial.GetColor(BaseColorId);
+            if (!on) baseColor *= config.tailLightColor;
+            baseColor.a = 1f;
+            lightBlock.SetColor(BaseColorId, baseColor);
+            lightBlock.SetColor(EmissionColorId,
+                brakeLightMaterial.GetColor(EmissionColorId) * (on ? config.brakeLightEmission : config.tailLightEmission));
+            brakeLightRenderer.SetPropertyBlock(lightBlock, lightSlot);
         }
 
         void LateUpdate()
         {
             float dt = Time.deltaTime;
+            if (lightSlot >= 0 && vehicle.BrakeLightOn != lightOn) SetBrakeLight(vehicle.BrakeLightOn);
             for (int i = 0; i < wheels.Length; i++)
             {
                 WheelCollider col = wheels[i].collider;

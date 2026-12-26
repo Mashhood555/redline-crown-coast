@@ -530,6 +530,9 @@ MonoBehaviour:
   steeringWheel: {fileID: 6733709710675251584}
   steeringWheelRatio: 5
   steeringWheelLimit: 170
+  vehicle: {fileID: 6343325754386415370}
+  brakeLightRenderer: {fileID: 9047675146282008703}
+  brakeLightMaterial: {fileID: 2100000, guid: 893131e28a5894bb4b7d248d837a6d2d, type: 2}
 --- !u!114 &1205631869031931774
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -722,5 +725,10 @@ Transform:
 --- !u!4 &7997354518003431774 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -111975652298233050, guid: a8eadb1588711468189fdce6ce834e13, type: 3}
+  m_PrefabInstance: {fileID: 1192997823930487416}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &9047675146282008703 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 7854750165808566791, guid: a8eadb1588711468189fdce6ce834e13, type: 3}
   m_PrefabInstance: {fileID: 1192997823930487416}
   m_PrefabAsset: {fileID: 0}
