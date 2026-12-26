@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Redline.Vehicle
 {
@@ -16,6 +18,8 @@ namespace Redline.Vehicle
         [SerializeField] VehicleController vehicle;
         [SerializeField] VehicleInput input;
         [SerializeField] Transform cockpitAnchor;
+        [Tooltip("Global volume with a Motion Blur override; its intensity follows speed.")]
+        [SerializeField] Volume speedBlurVolume;
 
         [Header("Chase")]
         [SerializeField] float distance = 5.5f;
@@ -25,9 +29,6 @@ namespace Redline.Vehicle
         [SerializeField] float headingSmoothTime = 0.2f;
         [Tooltip("How much the camera swings toward the velocity direction while sliding (0-1).")]
         [Range(0f, 1f)] [SerializeField] float velocityFollow = 0.5f;
-        [SerializeField] float chaseFov = 60f;
-        [SerializeField] float highSpeedFov = 75f;
-        [SerializeField] float highSpeedKmh = 220f;
         [SerializeField] float chaseNearClip = 0.3f;
         [Header("Chase collision")]
         [SerializeField] float collisionRadius = 0.3f;
@@ -35,7 +36,6 @@ namespace Redline.Vehicle
 
         [Header("Cockpit")]
         [SerializeField] float cockpitPitchDown = 6f;
-        [SerializeField] float cockpitFov = 65f;
         [SerializeField] float cockpitNearClip = 0.05f;
 
         Camera cam;
@@ -43,11 +43,21 @@ namespace Redline.Vehicle
         float headingYaw, headingVel;
         float collisionFraction = 1f;
         float fov;
+        float lastForwardSpeed, smoothedAccel;
+        MotionBlur motionBlur;
         readonly RaycastHit[] hits = new RaycastHit[8];
 
         public View CurrentView => view;
 
-        void Awake() => cam = GetComponent<Camera>();
+        public float MotionBlurAmount => motionBlur != null ? motionBlur.intensity.value : 0f;
+
+        void Awake()
+        {
+            cam = GetComponent<Camera>();
+            // volume.profile is a runtime copy, so the asset on disk is never touched.
+            if (speedBlurVolume != null && speedBlurVolume.profile.TryGet(out motionBlur))
+                motionBlur.intensity.Override(0f);
+        }
 
         void OnEnable() => SnapToVehicle();
 
@@ -64,7 +74,9 @@ namespace Redline.Vehicle
             headingYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             headingVel = 0f;
             collisionFraction = 1f;
-            fov = view == View.Chase ? chaseFov : cockpitFov;
+            fov = TargetFov();
+            lastForwardSpeed = vehicle.Body != null ? vehicle.ForwardSpeed : 0f;
+            smoothedAccel = 0f;
             cam.nearClipPlane = view == View.Chase ? chaseNearClip : cockpitNearClip;
             cam.fieldOfView = fov;
         }
@@ -74,6 +86,35 @@ namespace Redline.Vehicle
             if (input.CameraTogglePressed) ToggleView();
             if (view == View.Cockpit) UpdateCockpit();
             else UpdateChase(Time.deltaTime);
+
+            float dt = Time.deltaTime;
+            fov = Mathf.Lerp(fov, TargetFov(), 1f - Mathf.Exp(-3f * dt));
+            cam.fieldOfView = fov;
+            ApplyShake();
+            VehicleConfig cfg = vehicle.Config;
+            if (motionBlur != null)
+                motionBlur.intensity.value = cfg.motionBlurIntensity
+                    * Mathf.InverseLerp(cfg.motionBlurStartKmh, cfg.motionBlurFullKmh, vehicle.SpeedKmh);
+        }
+
+        float TargetFov()
+        {
+            VehicleConfig cfg = vehicle.Config;
+            float t = Mathf.Clamp01(cfg.speedFovCurve.Evaluate(vehicle.SpeedKmh));
+            return view == View.Chase
+                ? Mathf.Lerp(cfg.chaseFovMin, cfg.chaseFovMax, t)
+                : Mathf.Lerp(cfg.cockpitFovMin, cfg.cockpitFovMax, t);
+        }
+
+        void ApplyShake()
+        {
+            VehicleConfig cfg = vehicle.Config;
+            float amount = Mathf.InverseLerp(cfg.shakeStartKmh, cfg.shakeFullKmh, vehicle.SpeedKmh)
+                           * (view == View.Chase ? cfg.chaseShake : cfg.cockpitShake);
+            if (amount <= 0f) return;
+            float t = Time.time * cfg.shakeFrequency;
+            var offset = new Vector3(Mathf.PerlinNoise(t, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, t) - 0.5f, 0f);
+            transform.position += transform.rotation * (offset * (2f * amount));
         }
 
         void UpdateCockpit()
@@ -104,7 +145,17 @@ namespace Redline.Vehicle
 
             // Desired position, then pull it in if geometry (other than the car) is in the way.
             Vector3 pivot = carPos + Vector3.up * lookHeight;
-            Vector3 desiredPos = carPos - heading * distance + Vector3.up * height;
+            // Lower at speed; hang back under acceleration and close in under braking.
+            VehicleConfig cfg = vehicle.Config;
+            if (dt > 0f)
+            {
+                float accel = Mathf.Clamp((vehicle.ForwardSpeed - lastForwardSpeed) / dt, -20f, 20f);
+                lastForwardSpeed = vehicle.ForwardSpeed;
+                smoothedAccel = Mathf.Lerp(smoothedAccel, accel, 1f - Mathf.Exp(-4f * dt));
+            }
+            float pull = Mathf.Clamp(smoothedAccel * cfg.chaseAccelPull, -cfg.chaseMaxPushIn, cfg.chaseMaxPullBack);
+            float drop = cfg.chaseSpeedDrop * Mathf.Clamp01(cfg.speedFovCurve.Evaluate(vehicle.SpeedKmh));
+            Vector3 desiredPos = carPos - heading * (distance + pull) + Vector3.up * (height - drop);
             Vector3 toCam = desiredPos - pivot;
             float fullDist = toCam.magnitude;
             Vector3 dir = toCam / fullDist;
@@ -128,10 +179,6 @@ namespace Redline.Vehicle
             Vector3 camPos = pivot + toCam * collisionFraction;
             Vector3 lookTarget = carPos + Vector3.up * lookHeight + heading * lookAhead;
             transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(lookTarget - camPos, Vector3.up));
-
-            float targetFov = Mathf.Lerp(chaseFov, highSpeedFov, Mathf.SmoothStep(0f, 1f, vehicle.SpeedKmh / highSpeedKmh));
-            fov = Mathf.Lerp(fov, targetFov, 1f - Mathf.Exp(-3f * dt));
-            cam.fieldOfView = fov;
         }
     }
 }

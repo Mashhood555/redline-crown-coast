@@ -134,14 +134,18 @@ MonoBehaviour:
   finalDrive: 3.54
   shiftUpRpm: 8200
   shiftDownRpm: 4000
-  shiftTime: 0.15
+  upshiftMinRoadFraction: 0.8
+  shiftTime: 0.1
   minTimeInGear: 0.4
   maxReverseSpeedKmh: 50
-  frontBrakeTorque: 1900
-  rearBrakeTorque: 1150
+  frontBrakeTorque: 2500
+  rearBrakeTorque: 1450
   handbrakeTorque: 5000
   parkingBrakeTorque: 2500
   absSlipThreshold: 0.3
+  brakeBoostMax: 1.25
+  brakeBoostStartKmh: 100
+  brakeBoostEndKmh: 250
   maxSteerAngle: 34
   minSteerAngle: 9
   steerFullSpeedKmh: 200
@@ -164,3 +168,95 @@ MonoBehaviour:
   driftAssistRelax: 0.2
   countersteerGain: 0.4
   countersteerMax: 12
+  powerHandbrakeBrake: 0.12
+  gripDropRate: 8
+  donutMaxSpeedKmh: 25
+  donutExitSpeedKmh: 40
+  donutRearSideGrip: 0.14
+  donutRearForwardGrip: 0.6
+  donutPivotDamping: 6000
+  donutPivotMaxForce: 6000
+  donutYawRate: 2.2
+  donutYawGain: 13000
+  donutYawMaxTorque: 17000
+  driftEnterAngle: 15
+  driftExitAngle: 10
+  driftHoldRearGrip: 0.8
+  driftTargetAngle: 30
+  driftSteerRange: 12
+  driftYawGain: 250
+  driftYawDamping: 60
+  driftYawMaxTorque: 6000
+  spinDampStartAngle: 45
+  spinDampFullAngle: 80
+  spinDampGain: 6000
+  spinDampMaxTorque: 9000
+  skidSideSlipStart: 0.25
+  skidSideSlipFull: 0.6
+  skidSpinSlipStart: 0.5
+  skidSpinSlipFull: 1
+  skidBrakeSlipStart: 0.2
+  skidBrakeSlipFull: 0.5
+  skidMaxOpacity: 0.75
+  skidFrontWidth: 0.25
+  skidRearWidth: 0.33
+  skidLift: 0.03
+  skidSectionLength: 0.3
+  speedFovCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 100
+      value: 0.12
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 200
+      value: 0.6
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 300
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  chaseFovMin: 60
+  chaseFovMax: 88
+  cockpitFovMin: 65
+  cockpitFovMax: 78
+  chaseSpeedDrop: 0.3
+  chaseAccelPull: 0.08
+  chaseMaxPullBack: 0.7
+  chaseMaxPushIn: 0.5
+  shakeStartKmh: 150
+  shakeFullKmh: 320
+  chaseShake: 0.025
+  cockpitShake: 0.004
+  shakeFrequency: 18
+  motionBlurStartKmh: 60
+  motionBlurFullKmh: 280
+  motionBlurIntensity: 0.3

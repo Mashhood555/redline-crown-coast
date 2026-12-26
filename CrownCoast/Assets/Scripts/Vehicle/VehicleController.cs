@@ -31,7 +31,14 @@ namespace Redline.Vehicle
         float wheelBase = 2.7f;
         float steerInput;        // smoothed driver steering, -1..1
         float steerAngle;        // final front wheel angle (deg)
-        float rearGrip = 1f;     // rear sideways stiffness multiplier (handbrake)
+        float rearGrip = 1f;     // rear sideways stiffness multiplier (handbrake, drift)
+        float rearForwardGrip = 1f;
+        float appliedForwardGrip = -1f;
+        bool donut, drifting;
+        float powerBlend;        // 1 while throttle + handbrake or a held drift: assists off
+        float handbrakeArm, driftLowTimer, recoveryTimer;
+        float previousDriftAngle, slipRate;
+        float driftSide;
         float appliedRearGrip = -1f;
         float tcFactor = 1f;
         float driftBlend;
@@ -54,6 +61,8 @@ namespace Redline.Vehicle
         public float SteerAngle => steerAngle;
         public float TractionCutFactor => tcFactor;
         public float RearGripScale => rearGrip;
+        public bool IsDonut => donut;
+        public bool IsHoldingDrift => drifting;
 
         void Awake()
         {
@@ -136,6 +145,7 @@ namespace Redline.Vehicle
             if (body.IsSleeping() && (driveInput > 0.01f || brakeInput > 0.01f || handbrake)) body.WakeUp();
 
             UpdateDriftState(dt);
+            UpdateDriftMode(dt, handbrake);
             UpdateSteering(dt);
             UpdateRearGrip(dt, handbrake);
             UpdateDrivetrain(dt);
@@ -143,6 +153,7 @@ namespace Redline.Vehicle
             ApplyAero();
             ApplyAntiRoll();
             ApplyStability(handbrake);
+            ApplyDriftAssist(dt, handbrake);
         }
 
         // ---------------------------------------------------------------- sensing
@@ -182,7 +193,12 @@ namespace Redline.Vehicle
             const float deadband = 0.05f;
             const float switchSpeed = 1f;
 
-            if (ForwardSpeed > switchSpeed)
+            // Throttle + handbrake always drives forward, even while the car is swinging round backwards.
+            if (input.Handbrake && w > deadband && s <= deadband)
+            {
+                reverseMode = false; driveInput = w; brakeInput = 0f;
+            }
+            else if (ForwardSpeed > switchSpeed)
             {
                 reverseMode = false; driveInput = w; brakeInput = s;
             }
@@ -216,6 +232,79 @@ namespace Redline.Vehicle
             driftBlend = Mathf.MoveTowards(driftBlend, drifting ? 1f : 0f, dt * (drifting ? 6f : 3f));
         }
 
+        /// <summary>Decides between donut, held drift and normal driving.</summary>
+        void UpdateDriftMode(float dt, bool handbrake)
+        {
+            bool power = handbrake && driveInput > 0.2f && !reverseMode;
+            float speedLimit = donut ? config.donutExitSpeedKmh : config.donutMaxSpeedKmh;
+            donut = power && Mathf.Abs(input.Steer) > 0.5f && SpeedKmh < speedLimit;
+
+            // A held drift can only be started with the handbrake, so normal cornering is never affected.
+            handbrakeArm = handbrake && ForwardSpeed > 3f ? 1.5f : Mathf.Max(0f, handbrakeArm - dt);
+            if (!drifting)
+            {
+                drifting = handbrakeArm > 0f && driveInput > 0.2f && ForwardSpeed > 3f && DriftAngle > config.driftEnterAngle;
+                driftSide = Mathf.Sign(SlipAngle);
+                driftLowTimer = 0f;
+            }
+            else
+            {
+                driftLowTimer = DriftAngle < config.driftExitAngle ? driftLowTimer + dt : 0f;
+                if (driveInput < 0.2f || brakeInput > 0.1f || Speed < 5f || ForwardSpeed < 0f || driftLowTimer > 0.3f)
+                    drifting = false;
+                if (!handbrake && SlipAngle * driftSide < 0f) { drifting = false; handbrakeArm = 0f; }
+            }
+
+            bool active = power || drifting;
+            powerBlend = Mathf.MoveTowards(powerBlend, active ? 1f : 0f, dt * (active ? 8f : 2f));
+            recoveryTimer = active ? 2f : Mathf.Max(0f, recoveryTimer - dt);
+
+            slipRate = Mathf.Lerp(slipRate, (DriftAngle - previousDriftAngle) / dt, 0.3f);
+            previousDriftAngle = DriftAngle;
+        }
+
+        /// <summary>Capped yaw torques only: the tyres still do the driving, nothing is rotated directly.</summary>
+        void ApplyDriftAssist(float dt, bool handbrake)
+        {
+            float yawRate = Vector3.Dot(body.angularVelocity, transform.up);
+            float torque = 0f;
+
+            if (donut)
+            {
+                float target = Mathf.Sign(input.Steer) * config.donutYawRate;
+                torque = Mathf.Clamp((target - yawRate) * config.donutYawGain,
+                                     -config.donutYawMaxTorque, config.donutYawMaxTorque);
+
+                Vector3 nose = 0.5f * (wheelPos[FL] + wheelPos[FR]);
+                Vector3 drift = Vector3.ProjectOnPlane(body.GetPointVelocity(nose), Vector3.up);
+                body.AddForceAtPosition(Vector3.ClampMagnitude(-drift * config.donutPivotDamping, config.donutPivotMaxForce), nose);
+            }
+            else if (!handbrake)
+            {
+                // Velocity to the right of the nose means the car is rotating left (negative yaw).
+                float turnDir = -Mathf.Sign(SlipAngle);
+                if (drifting)
+                {
+                    float into = steerInput * turnDir;
+                    float target = into >= 0f
+                        ? config.driftTargetAngle + into * config.driftSteerRange
+                        : config.driftTargetAngle * (1f + into);
+                    float wanted = (target - DriftAngle) * config.driftYawGain - slipRate * config.driftYawDamping;
+                    torque = turnDir * driveInput * Mathf.Clamp(wanted, -config.driftYawMaxTorque, config.driftYawMaxTorque);
+                }
+
+                // Progressive damping of a rotation that is still making a big slide bigger.
+                if (recoveryTimer > 0f && Speed > 4f && yawRate * turnDir > 0f)
+                {
+                    float fullAngle = Mathf.Abs(Mathf.Atan2(Vector3.Dot(body.linearVelocity, transform.right), ForwardSpeed)) * Mathf.Rad2Deg;
+                    float k = Mathf.InverseLerp(config.spinDampStartAngle, config.spinDampFullAngle, fullAngle);
+                    torque -= k * Mathf.Clamp(yawRate * config.spinDampGain, -config.spinDampMaxTorque, config.spinDampMaxTorque);
+                }
+            }
+
+            if (torque != 0f) body.AddTorque(transform.up * torque);
+        }
+
         void UpdateSteering(float dt)
         {
             float speedT = Mathf.Clamp01(Speed / (config.steerFullSpeedKmh / 3.6f));
@@ -229,8 +318,11 @@ namespace Redline.Vehicle
 
             // Gentle countersteer: nudge the wheels toward the direction of travel while drifting forward.
             float assist = 0f;
-            if (ForwardSpeed > 2f)
+            if (ForwardSpeed > 2f && !donut)
                 assist = driftBlend * Mathf.Clamp(SlipAngle * config.countersteerGain, -config.countersteerMax, config.countersteerMax);
+
+            // In a held drift the player's own countersteer replaces the automatic one, so the two don't stack.
+            if (drifting) assist *= 1f - Countersteer();
 
             steerAngle = Mathf.Clamp(steerInput * maxAngle + assist, -config.maxSteerAngle, config.maxSteerAngle);
             frontLeft.steerAngle = steerAngle;
@@ -240,13 +332,21 @@ namespace Redline.Vehicle
 
         float intendedSteerRad;
 
-        /// <summary>Handbrake drops rear sideways grip at once, then restores it over gripRestoreTime.</summary>
+        /// <summary>How hard the driver is steering against the current slide, 0..1.</summary>
+        float Countersteer() => Mathf.Clamp01(steerInput * Mathf.Sign(SlipAngle));
+
+        /// <summary>Blends rear grip toward what the current mode wants, so it never snaps in either direction.</summary>
         void UpdateRearGrip(float dt, bool handbrake)
         {
-            if (handbrake && Speed > 3f)
-                rearGrip = Mathf.MoveTowards(rearGrip, config.handbrakeRearGrip, dt * 20f);
-            else
-                rearGrip = Mathf.MoveTowards(rearGrip, 1f, dt * (1f - config.handbrakeRearGrip) / Mathf.Max(0.01f, config.gripRestoreTime));
+            float side = 1f, forward = 1f;
+            if (donut) { side = config.donutRearSideGrip; forward = config.donutRearForwardGrip; }
+            else if (handbrake && Speed > 3f) side = config.handbrakeRearGrip;
+            // Countersteering hands grip back, which is what straightens the car.
+            else if (drifting) side = Mathf.Lerp(config.driftHoldRearGrip, 1f, Countersteer());
+
+            float restore = (1f - config.handbrakeRearGrip) / Mathf.Max(0.01f, config.gripRestoreTime);
+            rearGrip = Mathf.MoveTowards(rearGrip, side, dt * (side < rearGrip ? config.gripDropRate : restore));
+            rearForwardGrip = Mathf.MoveTowards(rearForwardGrip, forward, dt * (forward < rearForwardGrip ? config.gripDropRate : restore));
 
             if (!Mathf.Approximately(rearGrip, appliedRearGrip))
             {
@@ -254,6 +354,13 @@ namespace Redline.Vehicle
                 var curve = config.rearSidewaysFriction.ToCurve(rearGrip);
                 rearLeft.sidewaysFriction = curve;
                 rearRight.sidewaysFriction = curve;
+            }
+            if (!Mathf.Approximately(rearForwardGrip, appliedForwardGrip))
+            {
+                appliedForwardGrip = rearForwardGrip;
+                var curve = config.forwardFriction.ToCurve(rearForwardGrip);
+                rearLeft.forwardFriction = curve;
+                rearRight.forwardFriction = curve;
             }
         }
 
@@ -263,7 +370,7 @@ namespace Redline.Vehicle
         {
             float rearRpm = Mathf.Abs(0.5f * (rearLeft.rpm + rearRight.rpm));
             engine.SetReverse(reverseMode);
-            engine.Tick(dt, rearRpm, Mathf.Abs(ForwardSpeed), config.rearWheelRadius, driveInput);
+            engine.Tick(dt, rearRpm, Mathf.Abs(ForwardSpeed), config.rearWheelRadius, driveInput, !input.Handbrake);
 
             float torque = engine.WheelTorque(driveInput);
             if (reverseMode && torque < 0f && -ForwardSpeed > config.maxReverseSpeedKmh / 3.6f) torque = 0f;
@@ -274,7 +381,7 @@ namespace Redline.Vehicle
             for (int i = RL; i <= RR; i++)
                 if (grounded[i]) slip = Mathf.Max(slip, driveSign * forwardSlip[i]);
 
-            float strength = config.tractionControlStrength * Mathf.Lerp(1f, config.driftAssistRelax, driftBlend);
+            float strength = config.tractionControlStrength * Mathf.Lerp(1f, config.driftAssistRelax, driftBlend) * (1f - powerBlend);
             float target = driveInput > 0.01f
                 ? 1f - strength * Mathf.Clamp01((slip - config.tractionControlSlip) / 0.25f)
                 : 1f;
@@ -294,6 +401,12 @@ namespace Redline.Vehicle
             bool parked = driveInput < 0.01f && brakeInput < 0.01f && !handbrake && Speed < 1f;
             float park = parked ? config.parkingBrakeTorque : 0f;
 
+            float boost = Mathf.Lerp(1f, config.brakeBoostMax,
+                                     Mathf.InverseLerp(config.brakeBoostStartKmh, config.brakeBoostEndKmh, SpeedKmh));
+            // With the throttle held the rear must keep turning: partial brake, or none in a donut.
+            float handbrakeTorque = donut ? 0f
+                : config.handbrakeTorque * (driveInput > 0.2f && !reverseMode ? config.powerHandbrakeBrake : 1f);
+
             for (int i = 0; i < 4; i++)
             {
                 // Simple ABS: release a wheel that is locking up (braking slip beyond the threshold).
@@ -302,8 +415,8 @@ namespace Redline.Vehicle
                 absFactor[i] = Mathf.MoveTowards(absFactor[i], locking ? 0.2f : 1f, dt * (locking ? 15f : 6f));
 
                 bool front = i < 2;
-                float t = brakeInput * (front ? config.frontBrakeTorque : config.rearBrakeTorque) * absFactor[i];
-                if (!front && handbrake) t += config.handbrakeTorque;
+                float t = brakeInput * boost * (front ? config.frontBrakeTorque : config.rearBrakeTorque) * absFactor[i];
+                if (!front && handbrake) t += handbrakeTorque;
                 wheels[i].brakeTorque = t + park;
             }
         }
@@ -346,7 +459,8 @@ namespace Redline.Vehicle
             float strength = config.stabilityStrength
                              * Mathf.Lerp(1f, config.driftAssistRelax, driftBlend)
                              * Mathf.InverseLerp(config.handbrakeRearGrip, 1f, rearGrip)
-                             * Mathf.Clamp01((Speed - 3f) / 10f);
+                             * Mathf.Clamp01((Speed - 3f) / 10f)
+                             * (1f - powerBlend);
             body.AddTorque(-transform.up * (error * config.stabilityGain * strength));
         }
 
@@ -384,6 +498,9 @@ namespace Redline.Vehicle
             engine.Reset();
             steerInput = 0f; steerAngle = 0f; tcFactor = 1f; driftBlend = 0f;
             reverseMode = false; rearGrip = 1f; appliedRearGrip = -1f;
+            rearForwardGrip = 1f; appliedForwardGrip = -1f;
+            donut = false; drifting = false; powerBlend = 0f;
+            handbrakeArm = 0f; driftLowTimer = 0f; recoveryTimer = 0f; previousDriftAngle = 0f; slipRate = 0f;
             for (int i = 0; i < 4; i++) absFactor[i] = 1f;
             body.WakeUp();
         }

@@ -3,6 +3,7 @@ using Redline.Vehicle;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
@@ -19,6 +20,10 @@ namespace Redline.EditorTools
         const string ConfigFolder = "Assets/Settings/Vehicles";
         const string ConfigPath = ConfigFolder + "/PlayerCarConfig.asset";
         const string ScenePath = "Assets/Scenes/VehicleTest.unity";
+
+        const string SkidShaderPath = "Assets/Materials/Vehicles/Skidmark.shader";
+        const string SkidMaterialPath = "Assets/Materials/Vehicles/Skidmark.mat";
+        const string BlurProfilePath = "Assets/Settings/SpeedBlurProfile.asset";
 
         static readonly string[] Corners = { "FL", "FR", "RL", "RR" };
 
@@ -71,6 +76,14 @@ namespace Redline.EditorTools
 
                 Vector3[] vp = new Vector3[4];
                 for (int i = 0; i < 4; i++) vp[i] = root.transform.InverseTransformPoint(wheelVis[i].position);
+                // The modelled wheels are a few mm lopsided; asymmetric colliders make the car pull.
+                for (int left = 0; left < 4; left += 2)
+                {
+                    float halfTrack = left == 0 ? 0.851f : 0.8685f;
+                    float axleY = 0.5f * (vp[left].y + vp[left + 1].y), axleZ = 0.5f * (vp[left].z + vp[left + 1].z);
+                    vp[left] = new Vector3(-halfTrack, axleY, axleZ);
+                    vp[left + 1] = new Vector3(halfTrack, axleY, axleZ);
+                }
 
                 // WheelColliders live in their own container beside Model, never inside it.
                 Transform container = root.transform.Find("WheelColliders");
@@ -134,6 +147,15 @@ namespace Redline.EditorTools
                 so = new SerializedObject(readout);
                 so.FindProperty("vehicle").objectReferenceValue = controller;
                 so.FindProperty("input").objectReferenceValue = input;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var skid = GetOrAdd<SkidmarkRenderer>(root);
+                so = new SerializedObject(skid);
+                so.FindProperty("vehicle").objectReferenceValue = controller;
+                SerializedProperty skidWheels = so.FindProperty("wheels");
+                skidWheels.arraySize = 4;
+                for (int i = 0; i < 4; i++) skidWheels.GetArrayElementAtIndex(i).objectReferenceValue = cols[i];
+                so.FindProperty("material").objectReferenceValue = LoadOrCreateSkidMaterial();
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 controller.ApplyConfig();   // Rigidbody + WheelCollider values from the config
@@ -203,7 +225,12 @@ namespace Redline.EditorTools
             so.FindProperty("vehicle").objectReferenceValue = controller;
             so.FindProperty("input").objectReferenceValue = carObj.GetComponent<VehicleInput>();
             so.FindProperty("cockpitAnchor").objectReferenceValue = carObj.transform.Find("Model/CockpitCam");
+            so.FindProperty("speedBlurVolume").objectReferenceValue = SetupBlurVolume(cameras);
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            var data = GetOrAdd<UniversalAdditionalCameraData>(camT.gameObject);
+            data.renderPostProcessing = true;
+            EditorUtility.SetDirty(data);
 
             // Keep the overview camera object, but it must not render, listen or count as MainCamera.
             if (overview != null)
@@ -211,7 +238,7 @@ namespace Redline.EditorTools
                 var oc = overview.GetComponent<Camera>();
                 if (oc != null) oc.enabled = false;
                 var ol = overview.GetComponent<AudioListener>();
-                if (ol != null) ol.enabled = false;
+                if (ol != null) Object.DestroyImmediate(ol);   // exactly one AudioListener in the scene
                 overview.gameObject.tag = "Untagged";
                 EditorUtility.SetDirty(overview.gameObject);
             }
@@ -219,6 +246,51 @@ namespace Redline.EditorTools
             EditorUtility.SetDirty(camT.gameObject);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        static Material LoadOrCreateSkidMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SkidMaterialPath);
+            if (material != null) return material;
+            material = new Material(AssetDatabase.LoadAssetAtPath<Shader>(SkidShaderPath));
+            AssetDatabase.CreateAsset(material, SkidMaterialPath);
+            return material;
+        }
+
+        static Volume SetupBlurVolume(Transform parent)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(BlurProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, BlurProfilePath);
+                var blur = profile.Add<MotionBlur>();
+                blur.intensity.Override(0f);   // the camera raises this with speed
+                blur.clamp.Override(0.04f);
+                // Post-processing is on only for the blur: cancel the project profile's other effects.
+                var bloom = profile.Add<Bloom>();
+                bloom.intensity.Override(0f);
+                var vignette = profile.Add<Vignette>();
+                vignette.intensity.Override(0f);
+                var tonemapping = profile.Add<Tonemapping>();
+                tonemapping.mode.Override(TonemappingMode.None);
+                foreach (VolumeComponent component in profile.components)
+                    AssetDatabase.AddObjectToAsset(component, profile);
+                AssetDatabase.SaveAssets();
+            }
+
+            Transform t = parent.Find("SpeedBlurVolume");
+            if (t == null)
+            {
+                t = new GameObject("SpeedBlurVolume").transform;
+                t.SetParent(parent, false);
+            }
+            var volume = GetOrAdd<Volume>(t.gameObject);
+            volume.isGlobal = true;
+            volume.priority = 10f;
+            volume.weight = 1f;
+            volume.sharedProfile = profile;
+            return volume;
         }
 
         static T GetOrAdd<T>(GameObject go) where T : Component

@@ -30,6 +30,8 @@ public static class ProvingGroundGenerator
     const float StraightHalfWidth = 10f;
     const float HandlingWidth = 12f;
     const float LineWidth = 0.2f;
+    const float TextureMetres = 4f;   // one texture repeat
+    const string TextureDir = "Assets/Textures";
 
     static readonly string[] ProjectFolders =
     {
@@ -73,6 +75,7 @@ public static class ProvingGroundGenerator
         BuildHandling(handling, markings, barriers);
         BuildSuspension(suspension, markings);
         BuildEndBarriers(barriers);
+        BuildRoadsidePosts(straight);
 
         // Spawn sits on the southern runoff, 6 m behind the 0 m line, facing north.
         Transform spawn = Group("VehicleSpawn", root);
@@ -261,6 +264,33 @@ public static class ProvingGroundGenerator
         RaisedFeature("Ramp", track, testMin, testMax, ramp, asphalt);
     }
 
+    /// <summary>Speed reference posts every 20 m on both sides of the straight, one combined mesh, no colliders.</summary>
+    static void BuildRoadsidePosts(Transform parent)
+    {
+        var posts = new MeshBuilder();
+        const float half = 0.06f, height = 1f, x = StraightHalfWidth + 1f;
+        // Side roads leave the straight here (min z, max z per side).
+        Vector2[] eastGaps = { new Vector2(128f, 142f), new Vector2(764f, 776f) };
+        Vector2[] westGaps = { new Vector2(160f, 190f), new Vector2(480f, 510f) };
+
+        for (int z = 0; z <= (int)StraightLength; z += 20)
+            foreach (float side in new[] { -1f, 1f })
+            {
+                bool inGap = false;
+                foreach (Vector2 gap in side > 0f ? eastGaps : westGaps)
+                    inGap |= z >= gap.x && z <= gap.y;
+                if (inGap) continue;
+
+                float x0 = side * x - half, x1 = side * x + half, z0 = z - half, z1 = z + half;
+                posts.Face(new Vector3(x0, 0f, z0), new Vector3(x0, height, z0), new Vector3(x1, height, z0), new Vector3(x1, 0f, z0), Vector3.back);
+                posts.Face(new Vector3(x0, 0f, z1), new Vector3(x0, height, z1), new Vector3(x1, height, z1), new Vector3(x1, 0f, z1), Vector3.forward);
+                posts.Face(new Vector3(x0, 0f, z0), new Vector3(x0, height, z0), new Vector3(x0, height, z1), new Vector3(x0, 0f, z1), Vector3.left);
+                posts.Face(new Vector3(x1, 0f, z0), new Vector3(x1, height, z0), new Vector3(x1, height, z1), new Vector3(x1, 0f, z1), Vector3.right);
+                posts.Quad(new Vector3(x0, height, z0), new Vector3(x0, height, z1), new Vector3(x1, height, z1), new Vector3(x1, height, z0));
+            }
+        posts.Create("RoadsidePosts", parent, white);
+    }
+
     static void BuildEndBarriers(Transform parent)
     {
         Barrier("Barrier_StraightSouth", parent, Line(-14f, -46f, 14f, -46f));
@@ -271,7 +301,7 @@ public static class ProvingGroundGenerator
 
     static void BuildOverviewCamera(Transform parent)
     {
-        var go = new GameObject("OverviewCamera", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
+        var go = new GameObject("OverviewCamera", typeof(Camera));
         go.transform.SetParent(parent, false);
 
         // Looks west from high up so north runs left to right across the Game view.
@@ -284,6 +314,7 @@ public static class ProvingGroundGenerator
         camera.nearClipPlane = 5f;
         camera.farClipPlane = 3000f;
         go.AddComponent<UniversalAdditionalCameraData>();
+        camera.enabled = false;   // VehicleRigSetup adds the driving camera
     }
 
     static void BuildLighting(Transform parent)
@@ -573,6 +604,9 @@ public static class ProvingGroundGenerator
             if (vertices.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
+            var uvs = new List<Vector2>(vertices.Count);
+            foreach (Vector3 v in vertices) uvs.Add(new Vector2(v.x, v.z) / TextureMetres);   // planar
+            mesh.SetUVs(0, uvs);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
@@ -620,6 +654,10 @@ public static class ProvingGroundGenerator
         concrete = LoadOrCreateMaterial("Concrete", new Color(0.5f, 0.49f, 0.46f), 0.1f);
         yellow = LoadOrCreateMaterial("BumpYellow", new Color(0.85f, 0.62f, 0.05f), 0.2f);
         orange = LoadOrCreateMaterial("ConeOrange", new Color(1f, 0.36f, 0.02f), 0.35f);
+
+        // Meshes carry metre-based UVs; the ground is a scaled cube, so it needs explicit tiling.
+        ApplyNoiseTexture(asphalt, "AsphaltNoise", 0.55f, 64, Vector2.one);
+        ApplyNoiseTexture(grass, "GrassNoise", 0.25f, 24, new Vector2(1100f, 1640f) / TextureMetres);
     }
 
     static Material LoadOrCreateMaterial(string name, Color color, float smoothness)
@@ -634,6 +672,46 @@ public static class ProvingGroundGenerator
         material.enableInstancing = true;
         AssetDatabase.CreateAsset(material, path);
         return material;
+    }
+
+    static void ApplyNoiseTexture(Material material, string name, float contrast, int cells, Vector2 tiling)
+    {
+        string path = $"{TextureDir}/{name}.asset";
+        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        const int size = 256;
+        {
+            bool isNew = texture == null;
+            if (isNew) texture = new Texture2D(size, size, TextureFormat.RGB24, true) { name = name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            var random = new System.Random(name.Length);
+            var coarse = new float[cells * cells];
+            for (int i = 0; i < coarse.Length; i++) coarse[i] = (float)random.NextDouble();
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    // Soft patches plus fine grain; both tile seamlessly. Centred below white so tint stays close.
+                    float fx = x * cells / (float)size, fy = y * cells / (float)size;
+                    int x0 = (int)fx, y0 = (int)fy, x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+                    float patch = Mathf.Lerp(
+                        Mathf.Lerp(coarse[y0 * cells + x0], coarse[y0 * cells + x1], fx - x0),
+                        Mathf.Lerp(coarse[y1 * cells + x0], coarse[y1 * cells + x1], fx - x0), fy - y0);
+                    float noise = 0.5f * patch + 0.5f * (float)random.NextDouble();
+                    byte v = (byte)(255f * Mathf.Clamp01(1f - contrast * noise));
+                    pixels[y * size + x] = new Color32(v, v, v, 255);
+                }
+            texture.SetPixels32(pixels);
+            texture.Apply(true);
+            if (isNew)
+            {
+                EnsureFolder(TextureDir);
+                AssetDatabase.CreateAsset(texture, path);
+            }
+            else EditorUtility.SetDirty(texture);
+        }
+        material.SetTexture("_BaseMap", texture);
+        material.SetTextureScale("_BaseMap", tiling);
+        EditorUtility.SetDirty(material);
     }
 
     static void EnsureFolder(string path)

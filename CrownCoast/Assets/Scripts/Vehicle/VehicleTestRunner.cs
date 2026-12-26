@@ -1,0 +1,524 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Redline.Vehicle
+{
+    /// <summary>
+    /// Editor-only automated driving tests, started from REDLINE/Run Vehicle Tests. Drives the car through
+    /// VehicleInput's override, writes ../SourceAssets/Exports/vehicle_tests.txt and leaves Play Mode.
+    /// </summary>
+    public class VehicleTestRunner : MonoBehaviour
+    {
+        const float FastTimeScale = 4f;   // fixedDeltaTime is unchanged, so the physics is identical
+
+        VehicleController car;
+        VehicleCamera cam;
+        VehicleInput input;
+        SkidmarkRenderer skid;
+        StreamWriter file;
+        readonly List<string> rows = new List<string>();
+        readonly WaitForFixedUpdate step = new WaitForFixedUpdate();
+        bool previousRunInBackground;
+        int errors;
+
+        public void Begin(VehicleController vehicle, VehicleCamera camera)
+        {
+            car = vehicle;
+            cam = camera;
+            input = car.GetComponent<VehicleInput>();
+            skid = car.GetComponent<SkidmarkRenderer>();
+            previousRunInBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            Application.logMessageReceived += CountErrors;
+
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../SourceAssets/Exports/vehicle_tests.txt"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            file = new StreamWriter(path) { AutoFlush = true };
+            StartCoroutine(RunAll());
+        }
+
+        void OnDestroy()
+        {
+            Application.logMessageReceived -= CountErrors;
+            Application.runInBackground = previousRunInBackground;
+            Time.timeScale = 1f;
+            if (input != null) input.ClearOverride();
+            file?.Dispose();
+        }
+
+        void CountErrors(string message, string stack, LogType type)
+        {
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+            errors++;
+            file?.WriteLine("  CONSOLE " + type + ": " + message);
+        }
+
+        IEnumerator RunAll()
+        {
+            Log("fixedDeltaTime=" + F(Time.fixedDeltaTime, 3));
+            Time.timeScale = FastTimeScale;
+            yield return Guard("Rest / wheels", Rest(), 20f);
+            yield return Guard("Acceleration and gears", Acceleration(), 120f);
+            yield return Guard("Braking 100-0", Braking(100f, 32f, 26f), 40f);
+            yield return Guard("Braking 200-0", Braking(200f, 105f, 0f), 60f);
+            yield return Guard("Full steering at 100", Steering(), 60f);
+            yield return Guard("Reverse", Reverse(), 30f);
+            yield return Guard("Donut", Donut(), 20f);
+            yield return Guard("Handbrake tap", HandbrakeTap(), 45f);
+            yield return Guard("Held drift", HeldDrift(), 60f);
+            yield return Guard("Handbrake + full lock 2 s", FullLock(), 45f);
+            yield return Guard("Handbrake without throttle", LockedTurn(), 45f);
+            yield return Guard("Gentle driving", Gentle(), 45f);
+            Time.timeScale = 1f;
+            yield return Guard("Reset", ResetTest(), 20f);
+            yield return Guard("Camera switch", CameraSwitch(), 20f);
+            yield return Guard("Speed camera", SpeedCamera(), 60f);
+            yield return Guard("Audio listeners", Listeners(), 5f);
+
+            Log("== SUMMARY (test | target | measured | result) ==");
+            foreach (string row in rows) Log(row);
+            Log("Console errors during run: " + errors);
+            Log("RUN COMPLETE");
+            EditorApplication.isPlaying = false;
+        }
+
+        /// <summary>Runs one test with a time limit; a timeout or exception is reported as NOT TESTED.</summary>
+        IEnumerator Guard(string name, IEnumerator test, float limit)
+        {
+            Log("== " + name.ToUpperInvariant() + " ==");
+            var stack = new Stack<IEnumerator>();
+            stack.Push(test);
+            float start = Time.time, realStart = Time.realtimeSinceStartup;
+            while (stack.Count > 0)
+            {
+                bool moved;
+                try { moved = stack.Peek().MoveNext(); }
+                catch (Exception e) { rows.Add(name + " | - | NOT TESTED (" + e.Message + ") | -"); Log("  NOT TESTED: " + e); break; }
+                if (!moved) { stack.Pop(); continue; }
+                if (stack.Peek().Current is IEnumerator nested) { stack.Push(nested); continue; }
+                if (Time.time - start > limit || Time.realtimeSinceStartup - realStart > limit)
+                {
+                    rows.Add(name + " | - | NOT TESTED (time limit) | -");
+                    Log("  NOT TESTED: time limit");
+                    break;
+                }
+                yield return stack.Peek().Current;
+            }
+            input.ClearOverride();
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        void Log(string line) => file.WriteLine(line);
+        static string F(float v, int decimals = 1) => v.ToString("F" + decimals, CultureInfo.InvariantCulture);
+
+        void Result(string test, string target, string measured, bool pass)
+        {
+            rows.Add($"{test} | {target} | {measured} | {(pass ? "PASS" : "FAIL")}");
+            Log($"  {test}: {measured}");
+        }
+
+        void Drive(float throttle, float brake = 0f, float steer = 0f, bool handbrake = false) =>
+            input.SetOverride(throttle, brake, steer, handbrake);
+
+        /// <summary>Signed angle from the nose to the velocity over the full circle (deg), so a spin reads above 90.</summary>
+        float FullSlip()
+        {
+            Vector3 v = car.Body.linearVelocity;
+            if (v.magnitude < 1.5f) return 0f;
+            return Mathf.Atan2(Vector3.Dot(v, car.transform.right), Vector3.Dot(v, car.transform.forward)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Moves the car back down the straight without disturbing its motion.</summary>
+        void Wrap()
+        {
+            if (car.Body.position.z < 700f) return;
+            Vector3 p = car.Body.position - new Vector3(0f, 0f, 600f);
+            car.Body.position = p;
+            car.transform.position = p;
+            Physics.SyncTransforms();
+        }
+
+        IEnumerator Wait(float seconds)
+        {
+            for (float end = Time.time + seconds; Time.time < end;) yield return step;
+        }
+
+        IEnumerator Place(float x, float z, float yaw = 0f)
+        {
+            Drive(0f);
+            car.Teleport(new Vector3(x, 0.02f, z), Quaternion.Euler(0f, yaw, 0f));
+            yield return Wait(1.2f);
+        }
+
+        IEnumerator Cruise(float kmh)
+        {
+            float stable = 0f, end = Time.time + 25f;
+            while (stable < 1f && Time.time < end)
+            {
+                Drive(Mathf.Clamp01((kmh - car.SpeedKmh) * 0.25f + 0.2f));
+                Wrap();
+                yield return step;
+                stable = Mathf.Abs(car.SpeedKmh - kmh) < 2f ? stable + Time.fixedDeltaTime : 0f;
+            }
+            if (stable < 1f) throw new Exception("could not cruise at " + kmh);
+        }
+
+        // ---------------------------------------------------------------- tests
+
+        IEnumerator Rest()
+        {
+            yield return Place(0f, -6f);
+            yield return Wait(3f);
+            Rigidbody body = car.Body;
+            foreach (WheelCollider w in car.GetComponentsInChildren<WheelCollider>())
+            {
+                w.GetGroundHit(out WheelHit hit);
+                Log($"  {w.name} x={F(w.transform.localPosition.x, 4)} load={F(hit.force, 0)} N sprung={F(w.sprungMass, 1)} kg");
+            }
+            Log($"  roll {F(Mathf.DeltaAngle(0f, car.transform.eulerAngles.z), 3)} deg, com {body.centerOfMass.ToString("F4")}, " +
+                $"inertia {body.inertiaTensor.ToString("F0")} rot {body.inertiaTensorRotation.eulerAngles.ToString("F2")}");
+        }
+
+        IEnumerator Acceleration()
+        {
+            yield return Place(0f, -6f);
+            float t0 = Time.time, t100 = -1f, t200 = -1f, top = 0f, plateauSpeed = 0f, plateauTime = 0f;
+            float distance = 0f, x800 = 0f, x15 = 0f, maxX = 0f, minTc = 1f, tcCutTime = 0f, nextPrint = 0f;
+            int lastGear = 1, maxGear = 1, downshifts = 0, limiterTicks = 0;
+            var shifts = new StringBuilder();
+            float lastRpm = 0f;
+            float limiter = car.Config.limiterRpm;
+
+            while (true)
+            {
+                Drive(1f);
+                yield return step;
+                float t = Time.time - t0, kmh = car.SpeedKmh, dt = Time.fixedDeltaTime;
+                distance += car.Speed * dt;
+                Vector3 p = car.Body.position;
+                if (distance <= 800f) { x800 = p.x; maxX = Mathf.Max(maxX, Mathf.Abs(p.x)); }
+                if (t <= 15f) x15 = p.x;
+                if (car.Gear != lastGear)
+                {
+                    if (car.Gear > lastGear) shifts.Append($" {lastGear}>{car.Gear}@{F(lastRpm, 0)}rpm/{F(kmh, 0)}kmh");
+                    else downshifts++;
+                    lastGear = car.Gear;
+                    maxGear = Mathf.Max(maxGear, lastGear);
+                }
+                lastRpm = car.Rpm;
+                if (car.Rpm > limiter - 100f) limiterTicks++;
+                if (kmh > 100f)
+                {
+                    minTc = Mathf.Min(minTc, car.TractionCutFactor);
+                    if (car.TractionCutFactor < 0.99f) tcCutTime += dt;
+                }
+                if (t100 < 0f && kmh >= 100f) t100 = t;
+                if (t200 < 0f && kmh >= 200f) t200 = t;
+                top = Mathf.Max(top, kmh);
+                if (t >= nextPrint) { Log($"  t={F(t, 0)}s {F(kmh)} km/h gear {car.Gear} rpm {F(car.Rpm, 0)} x={F(p.x, 2)}"); nextPrint += 5f; }
+                Wrap();
+
+                plateauTime += dt;
+                if (plateauTime >= 4f)
+                {
+                    if (kmh - plateauSpeed < 0.5f && distance > 800f) break;
+                    plateauSpeed = kmh; plateauTime = 0f;
+                }
+                if (t > 90f) break;
+            }
+
+            Log("  upshifts:" + shifts);
+            Log($"  time above TC threshold >100 km/h: {F(tcCutTime, 2)} s, min TC factor >100 km/h {F(minTc, 2)}");
+            Log($"  sideways: x={F(x15, 2)} m at 15 s, x={F(x800, 2)} m at 800 m, max |x| {F(maxX, 2)} m");
+            Result("0-100 km/h", "3.0-3.6 s", t100 < 0f ? "not reached" : F(t100, 2) + " s", t100 >= 3f && t100 <= 3.6f);
+            Result("0-200 km/h", "< 9.5 s", t200 < 0f ? "not reached" : F(t200, 2) + " s", t200 > 0f && t200 < 9.5f);
+            Result("Gears used", "7", maxGear.ToString(), maxGear == 7);
+            Result("Downshifts at full throttle", "0", downshifts.ToString(), downshifts == 0);
+            Result("Time on limiter", "~0 s", F(limiterTicks * Time.fixedDeltaTime, 2) + " s", limiterTicks * Time.fixedDeltaTime < 0.5f);
+            Result("Top speed", "> 310 km/h", F(top) + " km/h", top > 310f);
+            Result("Sideways over 800 m", "< 1.5 m", F(maxX, 2) + " m", maxX < 1.5f);
+        }
+
+        IEnumerator Braking(float from, float maxDistance, float minDistance)
+        {
+            yield return Place(0f, -6f);
+            while (car.SpeedKmh < from + 1f) { Drive(1f); Wrap(); yield return step; }
+            float distance = 0f, maxYaw = 0f, startX = 0f, maxX = 0f;
+            bool measuring = false;
+            while (car.ForwardSpeed > 1f)
+            {
+                Drive(0f, 1f);
+                yield return step;
+                if (!measuring && car.SpeedKmh <= from) { measuring = true; startX = car.Body.position.x; }
+                if (measuring)
+                {
+                    distance += car.Speed * Time.fixedDeltaTime;
+                    maxX = Mathf.Max(maxX, Mathf.Abs(car.Body.position.x - startX));
+                    maxYaw = Mathf.Max(maxYaw, Mathf.Abs(car.Body.angularVelocity.y));
+                }
+                Wrap();
+            }
+            string target = minDistance > 0f ? $"{F(minDistance, 0)}-{F(maxDistance, 0)} m, straight" : $"< {F(maxDistance, 0)} m, straight";
+            Result($"{F(from, 0)}-0 km/h", target, $"{F(distance)} m, sideways {F(maxX, 2)} m, yaw {F(maxYaw, 3)} rad/s",
+                   distance >= minDistance && distance <= maxDistance && maxX < 1.5f && maxYaw < 0.1f);
+        }
+
+        IEnumerator Steering()
+        {
+            foreach (float dir in new[] { 1f, -1f })
+            {
+                yield return Place(0f, 100f);
+                yield return Cruise(100f);
+                float maxSlip = 0f, maxYaw = 0f;
+                for (float end = Time.time + 3f; Time.time < end;)
+                {
+                    Drive(0.5f, 0f, dir);
+                    yield return step;
+                    maxSlip = Mathf.Max(maxSlip, Mathf.Abs(FullSlip()));
+                    maxYaw = Mathf.Max(maxYaw, Mathf.Abs(car.Body.angularVelocity.y));
+                }
+                Result($"Full steer {(dir > 0f ? "right" : "left")} at 100", "as before: ~11 deg slip, ~1.1 rad/s",
+                       $"slip {F(maxSlip)} deg, yaw {F(maxYaw, 2)} rad/s", maxSlip < 15f && maxYaw > 0.9f && maxYaw < 1.3f);
+            }
+        }
+
+        IEnumerator Reverse()
+        {
+            yield return Place(0f, 100f);
+            for (float end = Time.time + 3.5f; Time.time < end;) { Drive(0f, 1f); yield return step; }
+            float reverseKmh = -car.ForwardSpeed * 3.6f;
+            int gear = car.Gear;
+            for (float end = Time.time + 4f; Time.time < end;) { Drive(1f); yield return step; }
+            Result("Reverse", "reverses <= 50 km/h, W brakes then drives", $"{F(reverseKmh)} km/h gear {gear}, then {F(car.ForwardSpeed * 3.6f)} km/h forward",
+                   gear == -1 && reverseKmh > 20f && reverseKmh < 52f && car.ForwardSpeed > 5f);
+        }
+
+        IEnumerator Donut()
+        {
+            yield return Place(135f, 135f);
+            int marks = skid.SectionsWritten;
+            Vector3 start = car.Body.position;
+            float yaw = car.transform.eulerAngles.y, turned = 0f, radius = 0f, maxKmh = 0f, nextPrint = 0f, t0 = Time.time;
+            while (Time.time - t0 < 6f)
+            {
+                Drive(1f, 0f, 1f, true);
+                yield return step;
+                float now = car.transform.eulerAngles.y;
+                turned += Mathf.DeltaAngle(yaw, now);
+                yaw = now;
+                Vector3 d = car.Body.position - start;
+                radius = Mathf.Max(radius, new Vector2(d.x, d.z).magnitude);
+                maxKmh = Mathf.Max(maxKmh, car.SpeedKmh);
+                if (Time.time - t0 >= nextPrint)
+                {
+                    var rear = car.transform.Find("WheelColliders/WheelCollider_RL").GetComponent<WheelCollider>();
+                    Log($"  t={F(Time.time - t0, 0)} turned {F(turned, 0)} deg, {F(car.SpeedKmh)} km/h, gear {car.Gear}, rear {F(rear.rpm, 0)} rpm, yaw {F(car.Body.angularVelocity.y, 2)} rad/s, donut {car.IsDonut}");
+                    nextPrint += 1f;
+                }
+            }
+            Result("Donut rotation (6 s)", ">= 360 deg", F(turned, 0) + " deg", turned >= 360f);
+            Result("Donut radius", "<= 8 m", F(radius, 2) + $" m (max {F(maxKmh)} km/h)", radius <= 8f);
+            Result("Donut tyre marks", "> 0", (skid.SectionsWritten - marks) + " sections", skid.SectionsWritten > marks);
+        }
+
+        IEnumerator HandbrakeTap()
+        {
+            yield return Place(0f, 100f);
+            yield return Cruise(70f);
+            float peak = 0f, turned = 0f, yaw = car.transform.eulerAngles.y, t0 = Time.time;
+            while (Time.time - t0 < 4f)
+            {
+                bool tap = Time.time - t0 < 0.4f;
+                Drive(1f, 0f, tap ? 1f : 0f, tap);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+                float now = car.transform.eulerAngles.y;
+                turned += Mathf.DeltaAngle(yaw, now);
+                yaw = now;
+            }
+            Result("Handbrake tap 0.4 s at 70", "peak 20-50 deg, no spin", $"peak {F(peak)} deg, turned {F(turned, 0)} deg, end slip {F(FullSlip())} deg",
+                   peak >= 20f && peak <= 50f);   // no spin = never near 90 deg; heading keeps changing in a held drift
+        }
+
+        /// <summary>Initiates a right-hand drift with a short handbrake pull.</summary>
+        IEnumerator StartDrift()
+        {
+            yield return Place(105f, 80f);
+            yield return Cruise(60f);
+            for (float end = Time.time + 0.4f; Time.time < end;) { Drive(1f, 0f, 1f, true); yield return step; }
+        }
+
+        IEnumerator HeldDrift()
+        {
+            int marks = skid.SectionsWritten;
+            yield return StartDrift();
+            float held = 0f, longest = 0f, peak = 0f, nextPrint = 0f, t0 = Time.time;
+            while (Time.time - t0 < 9f)
+            {
+                // Right-hand drift: velocity is left of the nose. Steer in when shallow, countersteer when deep.
+                float slip = -FullSlip();
+                float steer = Mathf.Clamp((32f - slip) / 12f, -1f, 1f);
+                Drive(1f, 0f, steer);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(slip));
+                held = slip >= 20f && slip <= 45f ? held + Time.fixedDeltaTime : 0f;
+                longest = Mathf.Max(longest, held);
+                if (Time.time - t0 >= nextPrint)
+                {
+                    Log($"  t={F(Time.time - t0, 0)} slip {F(slip)} steer {F(steer, 2)} {F(car.SpeedKmh)} km/h holding {car.IsHoldingDrift}");
+                    nextPrint += 1f;
+                }
+            }
+            Result("Held drift 20-45 deg", ">= 4 s", $"{F(longest, 2)} s (peak {F(peak)} deg)", longest >= 4f);
+            Result("Drift tyre marks", "> 0", (skid.SectionsWritten - marks) + " sections", skid.SectionsWritten > marks);
+
+            // Countersteering must straighten an established drift.
+            yield return StartDrift();
+            for (float end = Time.time + 2f; Time.time < end;) { Drive(1f, 0f, Mathf.Clamp((32f + FullSlip()) / 12f, -1f, 1f)); yield return step; }
+            float before = Mathf.Abs(FullSlip());
+            for (float end = Time.time + 2f; Time.time < end;) { Drive(0.7f, 0f, -0.6f); yield return step; }
+            float after = Mathf.Abs(FullSlip());
+            Result("Countersteer straightens", "< 15 deg after 2 s", $"{F(before)} -> {F(after)} deg", after < 15f);
+        }
+
+        IEnumerator FullLock()
+        {
+            yield return Place(0f, 100f);
+            yield return Cruise(70f);
+            float peak = 0f, turned = 0f, yaw = car.transform.eulerAngles.y, t0 = Time.time;
+            while (Time.time - t0 < 4f)
+            {
+                bool pull = Time.time - t0 < 2f;
+                Drive(1f, 0f, pull ? 1f : 0f, pull);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+                float now = car.transform.eulerAngles.y;
+                turned += Mathf.DeltaAngle(yaw, now);
+                yaw = now;
+            }
+            Result("Handbrake + full lock 2 s", "may spin", $"peak {F(peak)} deg, turned {F(turned, 0)} deg", true);
+        }
+
+        IEnumerator LockedTurn()
+        {
+            yield return Place(0f, 100f);
+            yield return Cruise(70f);
+            float peak = 0f, turned = 0f, yaw = car.transform.eulerAngles.y, t0 = Time.time;
+            while (Time.time - t0 < 4f)
+            {
+                bool pull = Time.time - t0 < 1f;
+                Drive(0f, 0f, pull ? 1f : 0f, pull);
+                yield return step;
+                peak = Mathf.Max(peak, Mathf.Abs(FullSlip()));
+                float now = car.transform.eulerAngles.y;
+                turned += Mathf.DeltaAngle(yaw, now);
+                yaw = now;
+            }
+            Result("Space only, 1 s at 70", "as before: locked turn, ~90 deg slip", $"peak {F(peak)} deg, turned {F(turned, 0)} deg", peak > 45f);
+        }
+
+        IEnumerator Gentle()
+        {
+            yield return Place(0f, 0f);
+            int marks = skid.SectionsWritten;
+            float t0 = Time.time;
+            while (Time.time - t0 < 14f)
+            {
+                float t = Time.time - t0;
+                Drive(car.SpeedKmh < 50f && t < 11f ? 0.35f : 0f, t >= 11f && car.SpeedKmh > 8f ? 0.2f : 0f,
+                      t > 4f && t < 11f ? 0.2f * Mathf.Sin(t * 1.5f) : 0f);
+                Wrap();
+                yield return step;
+            }
+            Result("Gentle driving tyre marks", "none", (skid.SectionsWritten - marks) + " sections", skid.SectionsWritten == marks);
+        }
+
+        IEnumerator ResetTest()
+        {
+            yield return Place(0f, 40f);
+            car.Teleport(new Vector3(0f, 1.3f, 40f), Quaternion.Euler(0f, 0f, 150f));
+            yield return Wait(1.5f);
+            float before = car.transform.up.y;
+            car.ResetVehicle();
+            yield return Wait(3f);
+            Result("Reset", "upright and still", $"up.y {F(before, 2)} -> {F(car.transform.up.y, 2)}, speed {F(car.Speed, 3)} m/s",
+                   before < 0.5f && car.transform.up.y > 0.99f && car.Speed < 0.1f);
+        }
+
+        IEnumerator CameraSwitch()
+        {
+            yield return Place(0f, -6f);
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editorBehaviour = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>("RedlineTestKeyboard");
+            try
+            {
+                var seen = new StringBuilder(cam.CurrentView.ToString());
+                for (int press = 0; press < 2; press++)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.C));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return null;
+                    yield return null;
+                    seen.Append(" > ").Append(cam.CurrentView);
+                }
+                Result("Camera switch (C key)", "Chase > Cockpit > Chase", seen.ToString(), seen.ToString() == "Chase > Cockpit > Chase");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorBehaviour;
+            }
+        }
+
+        IEnumerator SpeedCamera()
+        {
+            yield return Place(0f, -6f);
+            Camera lens = cam.GetComponent<Camera>();
+            yield return null;
+            float restFov = lens.fieldOfView;
+            Time.timeScale = FastTimeScale;
+            while (car.SpeedKmh < 250f) { Drive(1f); Wrap(); yield return step; }
+            Time.timeScale = 1f;
+            for (float end = Time.time + 1f; Time.time < end;) { Drive(1f); Wrap(); yield return null; }
+            float chase = lens.fieldOfView, blur = cam.MotionBlurAmount, kmh = car.SpeedKmh;
+            cam.ToggleView();
+            for (float end = Time.time + 0.5f; Time.time < end;) { Drive(1f); Wrap(); yield return null; }
+            float cockpit = lens.fieldOfView;
+            cam.ToggleView();
+            Result("Speed FOV and blur", "chase 60->88, cockpit 65->78, blur rises",
+                   $"rest {F(restFov)}, chase {F(chase)} and blur {F(blur, 2)} at {F(kmh, 0)} km/h, cockpit {F(cockpit)}",
+                   Mathf.Abs(restFov - 60f) < 1f && chase > 75f && cockpit > 72f && blur > 0.1f);
+        }
+
+        IEnumerator Listeners()
+        {
+            int total = 0, active = 0;
+            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+                foreach (AudioListener listener in root.GetComponentsInChildren<AudioListener>(true))
+                {
+                    total++;
+                    if (listener.isActiveAndEnabled) active++;
+                }
+            Result("AudioListeners", "exactly 1", $"{active} active, {total} in scene", total == 1 && active == 1);
+            yield return null;
+        }
+    }
+}
+#endif

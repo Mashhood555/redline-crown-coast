@@ -26,7 +26,7 @@ Transform:
   m_GameObject: {fileID: 1959855142177114302}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.86539, y: 0.5217024, z: -1.3504894}
+  m_LocalPosition: {x: 0.8685, y: 0.5217025, z: -1.3503777}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -218,7 +218,7 @@ Transform:
   m_GameObject: {fileID: 5841077505987228301}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.8539743, y: 0.49044794, z: 1.3506737}
+  m_LocalPosition: {x: -0.851, y: 0.49044657, z: 1.3505514}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -289,7 +289,7 @@ Transform:
   m_GameObject: {fileID: 6410625197133771822}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.847651, y: 0.49044523, z: 1.3504292}
+  m_LocalPosition: {x: 0.851, y: 0.49044657, z: 1.3505514}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -360,7 +360,7 @@ Transform:
   m_GameObject: {fileID: 7060509494345501928}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.87242615, y: 0.5217027, z: -1.350266}
+  m_LocalPosition: {x: -0.8685, y: 0.5217025, z: -1.3503777}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -419,6 +419,7 @@ GameObject:
   - component: {fileID: 6343325754386415370}
   - component: {fileID: 8983175073984816819}
   - component: {fileID: 1205631869031931774}
+  - component: {fileID: 2879367669314749482}
   m_Layer: 0
   m_Name: PlayerCar
   m_TagString: Untagged
@@ -544,6 +545,25 @@ MonoBehaviour:
   vehicle: {fileID: 6343325754386415370}
   input: {fileID: 6938379282578570055}
   visible: 1
+--- !u!114 &2879367669314749482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7978061731895999701}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c40bd5379d12a40b6aedf755805a3e86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.SkidmarkRenderer
+  vehicle: {fileID: 6343325754386415370}
+  wheels:
+  - {fileID: 5919054429661168823}
+  - {fileID: 2791142878327079829}
+  - {fileID: 7684432508633259223}
+  - {fileID: 479932512217373952}
+  material: {fileID: 2100000, guid: f7b1218f1ba5c4764a3c4ea3c82a5e60, type: 2}
 --- !u!1 &8114049339590386570
 GameObject:
   m_ObjectHideFlags: 0

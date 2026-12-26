@@ -86,19 +86,25 @@ namespace Redline.Vehicle
         public float finalDrive = 3.54f;
         public float shiftUpRpm = 8200f;
         public float shiftDownRpm = 4000f;
-        public float shiftTime = 0.15f;
+        [Tooltip("Upshift only once road-speed RPM has reached this fraction of shiftUpRpm, so a burnout never shifts.")]
+        [Range(0.5f, 1f)] public float upshiftMinRoadFraction = 0.8f;
+        public float shiftTime = 0.1f;
         [Tooltip("Minimum time in a gear after a shift (stops gear hunting).")]
         public float minTimeInGear = 0.4f;
         public float maxReverseSpeedKmh = 50f;
 
         [Header("Brakes")]
-        public float frontBrakeTorque = 2800f;
-        public float rearBrakeTorque = 1700f;
+        public float frontBrakeTorque = 2500f;
+        public float rearBrakeTorque = 1450f;
         public float handbrakeTorque = 5000f;
         [Tooltip("Brake torque holding the car still when parked (no input, nearly stopped).")]
         public float parkingBrakeTorque = 2500f;
         [Tooltip("Braking slip ratio above which ABS releases the brake.")]
         public float absSlipThreshold = 0.30f;
+        [Tooltip("Brake torque rises from x1 at the start speed to this multiplier at the end speed.")]
+        public float brakeBoostMax = 1.25f;
+        public float brakeBoostStartKmh = 100f;
+        public float brakeBoostEndKmh = 250f;
 
         [Header("Steering")]
         public float maxSteerAngle = 34f;
@@ -138,6 +144,81 @@ namespace Redline.Vehicle
         [Range(0f, 1f)] public float driftAssistRelax = 0.2f;
         public float countersteerGain = 0.4f;
         public float countersteerMax = 12f;
+
+        [Header("Power handbrake (throttle + handbrake)")]
+        [Tooltip("Fraction of handbrakeTorque applied to the rear while the throttle is held.")]
+        [Range(0f, 1f)] public float powerHandbrakeBrake = 0.12f;
+        [Tooltip("How fast rear grip blends down (scale units per second).")]
+        public float gripDropRate = 8f;
+
+        [Header("Donut")]
+        public float donutMaxSpeedKmh = 25f;
+        public float donutExitSpeedKmh = 40f;
+        public float donutRearSideGrip = 0.14f;
+        public float donutRearForwardGrip = 0.6f;
+        [Tooltip("Light front 'brake' as a force resisting front-axle movement (N per m/s), so the car pivots on its nose. " +
+                 "A WheelCollider brake torque is not used: at walking pace it pins the car while the rears freewheel.")]
+        public float donutPivotDamping = 6000f;
+        public float donutPivotMaxForce = 6000f;
+        public float donutYawRate = 2.2f;
+        public float donutYawGain = 13000f;
+        public float donutYawMaxTorque = 17000f;
+
+        [Header("Held drift")]
+        public float driftEnterAngle = 15f;
+        public float driftExitAngle = 10f;
+        public float driftHoldRearGrip = 0.8f;
+        [Tooltip("Slip angle the assist leans toward with neutral steering (deg).")]
+        public float driftTargetAngle = 30f;
+        [Tooltip("Extra target angle when steering fully into the turn (deg). Full countersteer targets 0.")]
+        public float driftSteerRange = 12f;
+        public float driftYawGain = 250f;
+        [Tooltip("Damping on the rate of change of slip angle (Nm per deg/s).")]
+        public float driftYawDamping = 60f;
+        public float driftYawMaxTorque = 6000f;
+
+        [Header("Spin recovery")]
+        public float spinDampStartAngle = 45f;
+        public float spinDampFullAngle = 80f;
+        public float spinDampGain = 6000f;
+        public float spinDampMaxTorque = 9000f;
+
+        [Header("Tyre marks")]
+        public float skidSideSlipStart = 0.25f;
+        public float skidSideSlipFull = 0.6f;
+        public float skidSpinSlipStart = 0.5f;
+        public float skidSpinSlipFull = 1f;
+        public float skidBrakeSlipStart = 0.2f;
+        public float skidBrakeSlipFull = 0.5f;
+        [Range(0f, 1f)] public float skidMaxOpacity = 0.75f;
+        public float skidFrontWidth = 0.25f;
+        public float skidRearWidth = 0.33f;
+        [Tooltip("Height of the strip above the collision surface (road paint sits at 0.02).")]
+        public float skidLift = 0.03f;
+        public float skidSectionLength = 0.3f;
+
+        [Header("Sense of speed")]
+        [Tooltip("X = km/h, Y = 0..1 blend between the minimum and maximum FOV.")]
+        public AnimationCurve speedFovCurve = new AnimationCurve(
+            new Keyframe(0f, 0f), new Keyframe(100f, 0.12f), new Keyframe(200f, 0.6f), new Keyframe(300f, 1f));
+        public float chaseFovMin = 60f;
+        public float chaseFovMax = 88f;
+        public float cockpitFovMin = 65f;
+        public float cockpitFovMax = 78f;
+        [Tooltip("Chase camera drop at full speed (m).")]
+        public float chaseSpeedDrop = 0.3f;
+        [Tooltip("Chase distance change per m/s2 of acceleration (m).")]
+        public float chaseAccelPull = 0.08f;
+        public float chaseMaxPullBack = 0.7f;
+        public float chaseMaxPushIn = 0.5f;
+        public float shakeStartKmh = 150f;
+        public float shakeFullKmh = 320f;
+        public float chaseShake = 0.025f;
+        public float cockpitShake = 0.004f;
+        public float shakeFrequency = 18f;
+        public float motionBlurStartKmh = 60f;
+        public float motionBlurFullKmh = 280f;
+        [Range(0f, 1f)] public float motionBlurIntensity = 0.3f;
 
         static AnimationCurve DefaultTorqueCurve()
         {

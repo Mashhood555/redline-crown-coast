@@ -42,9 +42,10 @@ namespace Redline.Vehicle
         }
 
         /// <param name="drivenWheelRpm">Absolute average RPM of the driven wheels.</param>
-        /// <param name="speed">Absolute vehicle speed (m/s). Shift decisions use this, not wheel RPM, so wheelspin never triggers an upshift.</param>
+        /// <param name="speed">Absolute vehicle speed (m/s). Downshifts use this; upshifts also need it to be near the
+        /// shift point, so a burnout never triggers one.</param>
         /// <param name="wheelRadius">Driven wheel radius (m).</param>
-        public void Tick(float dt, float drivenWheelRpm, float speed, float wheelRadius, float throttle)
+        public void Tick(float dt, float drivenWheelRpm, float speed, float wheelRadius, float throttle, bool allowUpshift)
         {
             timeInGear += dt;
             if (shiftTimer > 0f) shiftTimer -= dt;
@@ -58,7 +59,10 @@ namespace Redline.Vehicle
             if (Gear > 0 && shiftTimer <= 0f && timeInGear >= cfg.minTimeInGear)
             {
                 float speedRpm = speed / wheelRadius * 60f / (2f * Mathf.PI) * ratio;
-                if (Gear < cfg.forwardGears.Length && speedRpm > cfg.shiftUpRpm)
+                // Upshift on what the engine is really doing (wheel slip included), before it reaches the limiter.
+                bool revvedOut = Mathf.Max(drivenWheelRpm * ratio, speedRpm) >= cfg.shiftUpRpm
+                                 && speedRpm >= cfg.shiftUpRpm * cfg.upshiftMinRoadFraction;
+                if (allowUpshift && Gear < cfg.forwardGears.Length && revvedOut)
                 {
                     Shift(+1);
                 }
