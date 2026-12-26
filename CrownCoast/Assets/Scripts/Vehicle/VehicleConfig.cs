@@ -197,6 +197,19 @@ namespace Redline.Vehicle
         public float skidLift = 0.03f;
         public float skidSectionLength = 0.3f;
 
+        [Header("Grass")]
+        [Tooltip("Tyre stiffness multiplier on grass.")]
+        [Range(0.2f, 1f)] public float grassGrip = 0.6f;
+        [Tooltip("Extra resistance on grass (N) = rolling + drag * speed^2 (speed in m/s), capped at the maximum.")]
+        public float grassRollingResistance = 1200f;
+        public float grassDragPerSpeedSq = 6f;
+        public float grassMaxResistance = 10000f;
+        [Tooltip("Time for a wheel to change fully between asphalt and grass (s).")]
+        public float surfaceBlendTime = 0.15f;
+        public Color32 grassSkidColor = new Color32(95, 66, 38, 255);
+        [Tooltip("Tyre mark opacity on grass, relative to asphalt.")]
+        [Range(0f, 1f)] public float grassSkidOpacity = 0.55f;
+
         [Header("Sense of speed")]
         [Tooltip("X = km/h, Y = 0..1 blend between the minimum and maximum FOV.")]
         public AnimationCurve speedFovCurve = new AnimationCurve(

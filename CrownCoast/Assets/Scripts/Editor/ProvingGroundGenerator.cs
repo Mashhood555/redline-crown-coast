@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Redline.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -11,9 +12,9 @@ using UnityEngine.SceneManagement;
 /// Editor-only builder for the vehicle proving ground (1 unit = 1 m, +Z is north).
 /// Re-running it replaces only the "VehicleTest" root object; other scene content is left alone.
 ///
-/// Surface model: one flat ground collider (top at y = 0) carries all level driving, so there are
-/// no seams between sections. Flat asphalt and paint are visual only. Only raised features
-/// (bumps, ramp) add their own colliders.
+/// Surface model: one flat grass ground collider (top at y = 0) lies under everything. Each asphalt
+/// area has its own mesh collider 2 mm above it, so wheels can tell road from grass without a step.
+/// Paint is visual only. Raised features (bumps, ramp) add their own colliders.
 /// </summary>
 public static class ProvingGroundGenerator
 {
@@ -25,8 +26,13 @@ public static class ProvingGroundGenerator
     // Visual lifts above the collision surface.
     const float AsphaltY = 0.01f;
     const float PaintY = 0.02f;
+    const float RoadColliderY = 0.002f;   // just above the grass collider
 
-    const float StraightLength = 800f;
+    const float StraightLength = 2500f;
+    const float StraightRunoff = 400f;    // room to stop from full speed
+    const float StraightBarrierZ = StraightLength + StraightRunoff;
+    const float StraightAsphaltEnd = StraightBarrierZ - 10f;
+    const float GroundMinZ = -400f, GroundMaxZ = StraightBarrierZ + 200f, GroundWidth = 1100f;
     const float StraightHalfWidth = 10f;
     const float HandlingWidth = 12f;
     const float LineWidth = 0.2f;
@@ -116,25 +122,29 @@ public static class ProvingGroundGenerator
 
     static void BuildGround(Transform parent)
     {
-        // Top face at y = 0: the single collision surface for all flat driving.
-        Box("Ground", parent, new Vector3(-50f, -0.5f, 420f), new Vector3(1100f, 1f, 1640f), grass, true);
+        // Top face at y = 0. Road colliders sit just above it.
+        GameObject ground = Box("Ground", parent, new Vector3(-50f, -0.5f, (GroundMinZ + GroundMaxZ) * 0.5f),
+                                new Vector3(GroundWidth, 1f, GroundMaxZ - GroundMinZ), grass, true);
+        ground.AddComponent<DrivingSurface>().type = SurfaceType.Grass;
     }
 
     static void BuildStraight(Transform track, Transform markings)
     {
         var surface = new MeshBuilder();
-        surface.Rect(-StraightHalfWidth, StraightHalfWidth, -40f, StraightLength + 80f, AsphaltY);
-        surface.Create("StraightAsphalt", track, asphalt);
+        // In pieces: PhysX collision is unreliable on very long triangles.
+        for (float z = -40f; z < StraightAsphaltEnd; z += 50f)
+            surface.Rect(-StraightHalfWidth, StraightHalfWidth, z, Mathf.Min(z + 50f, StraightAsphaltEnd), AsphaltY);
+        surface.CreateRoad("StraightAsphalt", track);
 
         var lines = new MeshBuilder();
         // Edge lines, broken where side roads join.
         float edge = StraightHalfWidth - 0.4f;
         LineAlongZ(lines, edge, -40f, 128f);
         LineAlongZ(lines, edge, 142f, 764f);
-        LineAlongZ(lines, edge, 776f, 880f);
+        LineAlongZ(lines, edge, 776f, StraightAsphaltEnd);
         LineAlongZ(lines, -edge, -40f, 160f);
         LineAlongZ(lines, -edge, 190f, 480f);
-        LineAlongZ(lines, -edge, 510f, 880f);
+        LineAlongZ(lines, -edge, 510f, StraightAsphaltEnd);
 
         for (float z = 4f; z < StraightLength - 3f; z += 9f)
         {
@@ -156,7 +166,7 @@ public static class ProvingGroundGenerator
         var surface = new MeshBuilder();
         surface.Rect(60f, 210f, 60f, 210f, AsphaltY);
         surface.Rect(StraightHalfWidth, 60f, 128f, 142f, AsphaltY); // link to the straight
-        surface.Create("SkidpadAsphalt", track, asphalt);
+        surface.CreateRoad("SkidpadAsphalt", track);
 
         var lines = new MeshBuilder();
         var centre = new Vector2(135f, 135f);
@@ -196,7 +206,7 @@ public static class ProvingGroundGenerator
 
         var surface = new MeshBuilder();
         surface.Ribbon(path.Points, 0f, HandlingWidth, AsphaltY);
-        surface.Create("HandlingAsphalt", track, asphalt);
+        surface.CreateRoad("HandlingAsphalt", track);
 
         var lines = new MeshBuilder();
         float edge = HandlingWidth * 0.5f - 0.3f;
@@ -227,7 +237,7 @@ public static class ProvingGroundGenerator
         surface.Rect(bypassMin, bypassMax, 190f, 480f, AsphaltY);
         surface.Rect(testMin, testMax, 190f, 270f, AsphaltY);
         surface.Rect(testMin, testMax, 360f, 480f, AsphaltY);           // ramp fills 270 to 360
-        surface.Create("SuspensionAsphalt", track, asphalt);
+        surface.CreateRoad("SuspensionAsphalt", track);
 
         var lines = new MeshBuilder();
         foreach (float x in new[] { bypassMin + 0.4f, bypassMax - 0.4f })
@@ -294,7 +304,7 @@ public static class ProvingGroundGenerator
     static void BuildEndBarriers(Transform parent)
     {
         Barrier("Barrier_StraightSouth", parent, Line(-14f, -46f, 14f, -46f));
-        Barrier("Barrier_StraightNorth", parent, Line(-14f, 890f, 14f, 890f));
+        Barrier("Barrier_StraightNorth", parent, Line(-14f, StraightBarrierZ, 14f, StraightBarrierZ));
         Barrier("Barrier_SkidpadSouth", parent, Line(60f, 54f, 216f, 54f));
         Barrier("Barrier_SkidpadEast", parent, Line(216f, 54f, 216f, 210f));
     }
@@ -612,6 +622,17 @@ public static class ProvingGroundGenerator
             return mesh;
         }
 
+        /// <summary>Flat asphalt: the renderer plus its own tyre collider tagged as asphalt.</summary>
+        public void CreateRoad(string name, Transform parent)
+        {
+            GameObject go = Create(name, parent, asphalt);
+            var collision = new MeshBuilder();
+            foreach (Vector3 v in vertices) collision.vertices.Add(new Vector3(v.x, RoadColliderY, v.z));
+            collision.triangles.AddRange(triangles);
+            go.AddComponent<MeshCollider>().sharedMesh = collision.ToMesh(name + "_Collision");
+            go.AddComponent<DrivingSurface>();
+        }
+
         /// <summary>Creates a static, collider-free renderer for the collected geometry.</summary>
         public GameObject Create(string name, Transform parent, Material material)
         {
@@ -633,7 +654,7 @@ public static class ProvingGroundGenerator
         return go.transform;
     }
 
-    static void Box(string name, Transform parent, Vector3 position, Vector3 size, Material material, bool isStatic)
+    static GameObject Box(string name, Transform parent, Vector3 position, Vector3 size, Material material, bool isStatic)
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
@@ -642,6 +663,7 @@ public static class ProvingGroundGenerator
         go.transform.localScale = size;
         go.GetComponent<MeshRenderer>().sharedMaterial = material;
         if (isStatic) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+        return go;
     }
 
     static void CreateMaterials()
@@ -657,7 +679,7 @@ public static class ProvingGroundGenerator
 
         // Meshes carry metre-based UVs; the ground is a scaled cube, so it needs explicit tiling.
         ApplyNoiseTexture(asphalt, "AsphaltNoise", 0.55f, 64, Vector2.one);
-        ApplyNoiseTexture(grass, "GrassNoise", 0.25f, 24, new Vector2(1100f, 1640f) / TextureMetres);
+        ApplyNoiseTexture(grass, "GrassNoise", 0.25f, 24, new Vector2(GroundWidth, GroundMaxZ - GroundMinZ) / TextureMetres);
     }
 
     static Material LoadOrCreateMaterial(string name, Color color, float smoothness)

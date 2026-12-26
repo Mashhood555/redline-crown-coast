@@ -127,9 +127,9 @@ MonoBehaviour:
   - 2.44
   - 1.81
   - 1.46
-  - 1.19
-  - 0.97
-  - 0.84
+  - 1.24
+  - 1.08
+  - 0.93
   reverseRatio: 2.93
   finalDrive: 3.54
   shiftUpRpm: 8200
@@ -202,6 +202,15 @@ MonoBehaviour:
   skidRearWidth: 0.33
   skidLift: 0.03
   skidSectionLength: 0.3
+  grassGrip: 0.6
+  grassRollingResistance: 1200
+  grassDragPerSpeedSq: 6
+  grassMaxResistance: 10000
+  surfaceBlendTime: 0.15
+  grassSkidColor:
+    serializedVersion: 2
+    rgba: 4280697439
+  grassSkidOpacity: 0.55
   speedFovCurve:
     serializedVersion: 2
     m_Curve:

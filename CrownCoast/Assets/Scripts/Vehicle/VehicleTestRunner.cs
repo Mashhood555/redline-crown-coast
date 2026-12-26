@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Redline.World;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -66,6 +67,9 @@ namespace Redline.Vehicle
         {
             Log("fixedDeltaTime=" + F(Time.fixedDeltaTime, 3));
             Time.timeScale = FastTimeScale;
+            // The handling tests turn off the straight. They run with the ground set to asphalt, so they
+            // measure the same asphalt behaviour as before grass existed.
+            SetGround(SurfaceType.Asphalt);
             yield return Guard("Rest / wheels", Rest(), 20f);
             yield return Guard("Acceleration and gears", Acceleration(), 120f);
             yield return Guard("Braking 100-0", Braking(100f, 32f, 26f), 40f);
@@ -78,6 +82,11 @@ namespace Redline.Vehicle
             yield return Guard("Handbrake + full lock 2 s", FullLock(), 45f);
             yield return Guard("Handbrake without throttle", LockedTurn(), 45f);
             yield return Guard("Gentle driving", Gentle(), 45f);
+            SetGround(SurfaceType.Grass);
+            yield return Guard("Long straight 2500 m", LongStraight(), 100f);
+            yield return Guard("Grass full throttle", GrassThrottle(), 60f);
+            yield return Guard("Asphalt to grass at 100", GrassCrossing(), 30f);
+            yield return Guard("Grass tyre marks", GrassDonut(), 20f);
             Time.timeScale = 1f;
             yield return Guard("Reset", ResetTest(), 20f);
             yield return Guard("Camera switch", CameraSwitch(), 20f);
@@ -173,6 +182,16 @@ namespace Redline.Vehicle
             if (stable < 1f) throw new Exception("could not cruise at " + kmh);
         }
 
+        void SetGround(SurfaceType type)
+        {
+            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+                foreach (DrivingSurface surface in root.GetComponentsInChildren<DrivingSurface>())
+                    if (surface.name == "Ground") { surface.type = type; return; }
+            throw new Exception("no Ground DrivingSurface in the scene");
+        }
+
+        float Grass() => 0.25f * (car.WheelGrass(0) + car.WheelGrass(1) + car.WheelGrass(2) + car.WheelGrass(3));
+
         // ---------------------------------------------------------------- tests
 
         IEnumerator Rest()
@@ -247,6 +266,112 @@ namespace Redline.Vehicle
             Result("Time on limiter", "~0 s", F(limiterTicks * Time.fixedDeltaTime, 2) + " s", limiterTicks * Time.fixedDeltaTime < 0.5f);
             Result("Top speed", "> 310 km/h", F(top) + " km/h", top > 310f);
             Result("Sideways over 800 m", "< 1.5 m", F(maxX, 2) + " m", maxX < 1.5f);
+        }
+
+        /// <summary>Spawn to the 2500 m marker flat out, then a full stop, with no wrapping.</summary>
+        IEnumerator LongStraight()
+        {
+            const float spawnZ = -6f, barrierZ = 2900f, noseLength = 2.5f;
+            yield return Place(0f, spawnZ);
+            int lastGear = 1, downshifts = 0;
+            float seventhAt = -1f, maxX = 0f, maxGrass = 0f, topShiftKmh = 0f, t0 = Time.time;
+            while (car.Body.position.z < 2500f)
+            {
+                Drive(1f);
+                yield return step;
+                Vector3 p = car.Body.position;
+                maxX = Mathf.Max(maxX, Mathf.Abs(p.x));
+                maxGrass = Mathf.Max(maxGrass, Grass());
+                if (car.Gear != lastGear)
+                {
+                    if (car.Gear < lastGear) downshifts++;
+                    Log($"  {lastGear}>{car.Gear} at {F(car.SpeedKmh)} km/h, {F(p.z - spawnZ, 0)} m from spawn, t={F(Time.time - t0, 2)} s");
+                    if (car.Gear == 7 && seventhAt < 0f) { seventhAt = p.z - spawnZ; topShiftKmh = car.SpeedKmh; }
+                    lastGear = car.Gear;
+                }
+            }
+            float finalKmh = car.SpeedKmh, brakeZ = car.Body.position.z;
+            while (car.ForwardSpeed > 0.5f)
+            {
+                Drive(0f, 1f);
+                yield return step;
+                maxX = Mathf.Max(maxX, Mathf.Abs(car.Body.position.x));
+            }
+            float stopZ = car.Body.position.z;
+
+            Result("6>7 upshift speed", "280-290 km/h", topShiftKmh > 0f ? F(topShiftKmh) + " km/h" : "no 7th", topShiftKmh >= 280f && topShiftKmh <= 290f);
+            Result("7th gear reached", "< 1500 m", seventhAt < 0f ? "not reached" : F(seventhAt, 0) + " m", seventhAt > 0f && seventhAt < 1500f);
+            Result("2500 m run downshifts", "0", downshifts.ToString(), downshifts == 0);
+            Result("Speed at 2500 m marker", "recorded", $"{F(finalKmh)} km/h gear {lastGear}", true);
+            Result("Stop before end barrier", "nose short of z 2900",
+                   $"braked {F(stopZ - brakeZ, 0)} m, stopped at z {F(stopZ, 0)}, {F(barrierZ - stopZ - noseLength, 0)} m spare",
+                   stopZ + noseLength < barrierZ);
+            Result("2500 m run stays on asphalt", "|x| < 9 m, no grass", $"max |x| {F(maxX, 2)} m, grass {F(maxGrass, 2)}", maxX < 9f && maxGrass <= 0f);
+        }
+
+        IEnumerator GrassThrottle()
+        {
+            yield return Place(-300f, -6f);
+            int lastGear = 1, downshifts = 0;
+            float t0 = Time.time, nextPrint = 0f, kmhAt10 = 0f;
+            var gears = new StringBuilder("1");
+            while (Time.time - t0 < 15f)
+            {
+                Drive(1f);
+                yield return step;
+                float t = Time.time - t0;
+                if (car.Gear != lastGear)
+                {
+                    if (car.Gear < lastGear) downshifts++;
+                    lastGear = car.Gear;
+                    gears.Append($" > {lastGear}@{F(car.SpeedKmh, 0)}");
+                }
+                if (t < 10f) kmhAt10 = car.SpeedKmh;
+                if (t >= nextPrint) { Log($"  t={F(t, 0)} {F(car.SpeedKmh)} km/h gear {car.Gear} rpm {F(car.Rpm, 0)} grass {F(Grass(), 2)}"); nextPrint += 3f; }
+            }
+            Result("Grass speed after 15 s", "recorded", $"{F(car.SpeedKmh)} km/h ({F(kmhAt10)} at 10 s)", true);
+            float kmhAt15 = car.SpeedKmh;
+            while (Time.time - t0 < 35f)
+            {
+                Drive(1f);
+                yield return step;
+                if (car.Gear < lastGear) downshifts++;
+                if (car.Gear > lastGear) gears.Append($" > {car.Gear}@{F(car.SpeedKmh, 0)}");
+                lastGear = car.Gear;
+                if (Time.time - t0 >= nextPrint) { Log($"  t={F(Time.time - t0, 0)} {F(car.SpeedKmh)} km/h gear {car.Gear} rpm {F(car.Rpm, 0)}"); nextPrint += 5f; }
+            }
+            Result("Grass top speed (35 s)", "110-130 km/h", $"{F(car.SpeedKmh)} km/h ({F(car.SpeedKmh - kmhAt15)} more than at 15 s)", car.SpeedKmh >= 110f && car.SpeedKmh <= 130f);
+            Result("Grass gearbox", "shifts up, no downshifts", $"{gears} km/h, {downshifts} downshifts", lastGear > 1 && downshifts == 0);
+        }
+
+        /// <summary>Leaves the east edge of the straight at a shallow angle with the wheel untouched.</summary>
+        IEnumerator GrassCrossing()
+        {
+            yield return Place(-6f, 200f, 8f);
+            car.Body.linearVelocity = car.transform.forward * (100f / 3.6f);
+            float yaw = car.transform.eulerAngles.y, edgeKmh = -1f, maxSlip = 0f, maxTurn = 0f, maxBounce = 0f, t0 = Time.time;
+            while (Time.time - t0 < 7f)
+            {
+                Drive(Mathf.Clamp01((100f - car.SpeedKmh) * 0.25f + 0.2f));
+                yield return step;
+                if (Time.time - t0 < 1f) continue;   // wheels spinning up after the launch
+                if (edgeKmh < 0f && Grass() > 0f) edgeKmh = car.SpeedKmh;
+                maxSlip = Mathf.Max(maxSlip, Mathf.Abs(FullSlip()));
+                maxTurn = Mathf.Max(maxTurn, Mathf.Abs(Mathf.DeltaAngle(yaw, car.transform.eulerAngles.y)));
+                maxBounce = Mathf.Max(maxBounce, Mathf.Abs(car.Body.linearVelocity.y));
+            }
+            Result("Cross to grass, no steering", "at ~100 km/h, slip and heading < 5 deg",
+                   $"edge at {F(edgeKmh)} km/h, peak slip {F(maxSlip)} deg, heading change {F(maxTurn)} deg, end grass {F(Grass(), 2)}",
+                   Mathf.Abs(edgeKmh - 100f) < 5f && Grass() > 0.99f && maxSlip < 5f && maxTurn < 5f);
+            Result("Road edge bump", "vertical speed < 0.1 m/s", F(maxBounce, 3) + " m/s", maxBounce < 0.1f);
+        }
+
+        IEnumerator GrassDonut()
+        {
+            yield return Place(-300f, 100f);
+            int marks = skid.SectionsWritten;
+            for (float end = Time.time + 4f; Time.time < end;) { Drive(1f, 0f, 1f, true); yield return step; }
+            Result("Grass tyre marks (colour: check by eye)", "> 0", (skid.SectionsWritten - marks) + " sections", skid.SectionsWritten > marks);
         }
 
         IEnumerator Braking(float from, float maxDistance, float minDistance)

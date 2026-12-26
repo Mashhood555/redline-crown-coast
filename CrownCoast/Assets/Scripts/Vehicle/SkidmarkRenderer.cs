@@ -20,7 +20,7 @@ namespace Redline.Vehicle
         {
             public bool active;
             public Vector3 point, left, right;
-            public float alpha;
+            public Color32 color;
         }
 
         readonly Trail[] trails = new Trail[4];
@@ -80,7 +80,9 @@ namespace Redline.Vehicle
                 if (intensity <= 0f) { trails[i].active = false; continue; }
 
                 Vector3 point = hit.point + hit.normal * cfg.skidLift;
-                float alpha = intensity * cfg.skidMaxOpacity;
+                float grass = vehicle.WheelGrass(i);
+                Color32 color = Color32.Lerp(new Color32(1, 1, 1, 255), cfg.grassSkidColor, grass);
+                color.a = (byte)(255f * intensity * cfg.skidMaxOpacity * Mathf.Lerp(1f, cfg.grassSkidOpacity, grass));
                 float halfWidth = 0.5f * (i < 2 ? cfg.skidFrontWidth : cfg.skidRearWidth);
 
                 ref Trail trail = ref trails[i];
@@ -89,7 +91,7 @@ namespace Redline.Vehicle
                 if (!trail.active || distance > BreakDistance)
                 {
                     Vector3 side = Vector3.Cross(hit.normal, hit.forwardDir).normalized * halfWidth;
-                    trail = new Trail { active = true, point = point, left = point - side, right = point + side, alpha = alpha };
+                    trail = new Trail { active = true, point = point, left = point - side, right = point + side, color = color };
                     continue;
                 }
                 if (distance < cfg.skidSectionLength) continue;
@@ -98,8 +100,8 @@ namespace Redline.Vehicle
                 // Keep the edges on the same sides when the travel direction reverses.
                 if (Vector3.Dot(across, trail.right - trail.left) < 0f) across = -across;
                 Vector3 left = point - across, right = point + across;
-                AddSection(trail.left, trail.right, left, right, trail.alpha, alpha);
-                trail.point = point; trail.left = left; trail.right = right; trail.alpha = alpha;
+                AddSection(trail.left, trail.right, left, right, trail.color, color);
+                trail.point = point; trail.left = left; trail.right = right; trail.color = color;
             }
 
             if (dirty)
@@ -122,12 +124,10 @@ namespace Redline.Vehicle
             return Mathf.Max(side, along);
         }
 
-        void AddSection(Vector3 l0, Vector3 r0, Vector3 l1, Vector3 r1, float a0, float a1)
+        void AddSection(Vector3 l0, Vector3 r0, Vector3 l1, Vector3 r1, Color32 c0, Color32 c1)
         {
             int v = next * 4;
             vertices[v] = l0; vertices[v + 1] = r0; vertices[v + 2] = l1; vertices[v + 3] = r1;
-            var c0 = new Color32(1, 1, 1, (byte)(a0 * 255f));
-            var c1 = new Color32(1, 1, 1, (byte)(a1 * 255f));
             colors[v] = c0; colors[v + 1] = c0; colors[v + 2] = c1; colors[v + 3] = c1;
             next = (next + 1) % MaxSections;
             SectionsWritten++;

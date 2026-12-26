@@ -1,3 +1,4 @@
+using Redline.World;
 using UnityEngine;
 
 namespace Redline.Vehicle
@@ -28,18 +29,23 @@ namespace Redline.Vehicle
         readonly Vector3[] wheelPos = new Vector3[4];
         readonly float[] absFactor = { 1f, 1f, 1f, 1f };
 
+        // Surface under each wheel. The component is looked up only when the wheel's collider changes.
+        readonly Collider[] groundCollider = new Collider[4];
+        readonly DrivingSurface[] surface = new DrivingSurface[4];
+        readonly float[] grassBlend = new float[4];       // 0 = asphalt, 1 = grass
+        readonly float[] appliedSideGrip = { -1f, -1f, -1f, -1f };
+        readonly float[] appliedForwardGrip = { -1f, -1f, -1f, -1f };
+
         float wheelBase = 2.7f;
         float steerInput;        // smoothed driver steering, -1..1
         float steerAngle;        // final front wheel angle (deg)
         float rearGrip = 1f;     // rear sideways stiffness multiplier (handbrake, drift)
         float rearForwardGrip = 1f;
-        float appliedForwardGrip = -1f;
         bool donut, drifting;
         float powerBlend;        // 1 while throttle + handbrake or a held drift: assists off
         float handbrakeArm, driftLowTimer, recoveryTimer;
         float previousDriftAngle, slipRate;
         float driftSide;
-        float appliedRearGrip = -1f;
         float tcFactor = 1f;
         float driftBlend;
         bool reverseMode;
@@ -63,6 +69,8 @@ namespace Redline.Vehicle
         public float RearGripScale => rearGrip;
         public bool IsDonut => donut;
         public bool IsHoldingDrift => drifting;
+        /// <summary>How much of this wheel (FL, FR, RL, RR) is on grass, 0..1.</summary>
+        public float WheelGrass(int wheel) => grassBlend[wheel];
 
         void Awake()
         {
@@ -148,9 +156,11 @@ namespace Redline.Vehicle
             UpdateDriftMode(dt, handbrake);
             UpdateSteering(dt);
             UpdateRearGrip(dt, handbrake);
+            UpdateTyreFriction();
             UpdateDrivetrain(dt);
             UpdateBrakes(dt, handbrake);
             ApplyAero();
+            ApplyGrassResistance();
             ApplyAntiRoll();
             ApplyStability(handbrake);
             ApplyDriftAssist(dt, handbrake);
@@ -165,11 +175,25 @@ namespace Redline.Vehicle
                 var w = wheels[i];
                 grounded[i] = w.GetGroundHit(out WheelHit hit);
                 forwardSlip[i] = grounded[i] ? hit.forwardSlip : 0f;
+                if (grounded[i]) SampleSurface(i, hit.collider);
                 w.GetWorldPose(out Vector3 pos, out _);
                 wheelPos[i] = pos;
                 float localY = w.transform.InverseTransformPoint(pos).y;   // 0 = compressed, -distance = extended
                 compression[i] = Mathf.Clamp01(1f + localY / config.suspensionDistance);
             }
+        }
+
+        /// <summary>Blends toward the surface under the wheel; an airborne wheel keeps its last value.</summary>
+        void SampleSurface(int i, Collider ground)
+        {
+            if (ground != groundCollider[i])
+            {
+                groundCollider[i] = ground;
+                ground.TryGetComponent(out surface[i]);
+            }
+            float target = surface[i] != null && surface[i].type == SurfaceType.Grass ? 1f : 0f;
+            grassBlend[i] = Mathf.MoveTowards(grassBlend[i], target,
+                                              Time.fixedDeltaTime / Mathf.Max(0.01f, config.surfaceBlendTime));
         }
 
         void UpdateKinematics()
@@ -347,20 +371,28 @@ namespace Redline.Vehicle
             float restore = (1f - config.handbrakeRearGrip) / Mathf.Max(0.01f, config.gripRestoreTime);
             rearGrip = Mathf.MoveTowards(rearGrip, side, dt * (side < rearGrip ? config.gripDropRate : restore));
             rearForwardGrip = Mathf.MoveTowards(rearForwardGrip, forward, dt * (forward < rearForwardGrip ? config.gripDropRate : restore));
+        }
 
-            if (!Mathf.Approximately(rearGrip, appliedRearGrip))
+        /// <summary>Writes each wheel's friction curves: rear drift grip times surface grip.</summary>
+        void UpdateTyreFriction()
+        {
+            for (int i = 0; i < 4; i++)
             {
-                appliedRearGrip = rearGrip;
-                var curve = config.rearSidewaysFriction.ToCurve(rearGrip);
-                rearLeft.sidewaysFriction = curve;
-                rearRight.sidewaysFriction = curve;
-            }
-            if (!Mathf.Approximately(rearForwardGrip, appliedForwardGrip))
-            {
-                appliedForwardGrip = rearForwardGrip;
-                var curve = config.forwardFriction.ToCurve(rearForwardGrip);
-                rearLeft.forwardFriction = curve;
-                rearRight.forwardFriction = curve;
+                bool front = i < 2;
+                float onSurface = Mathf.Lerp(1f, config.grassGrip, grassBlend[i]);
+                float side = (front ? 1f : rearGrip) * onSurface;
+                float forward = (front ? 1f : rearForwardGrip) * onSurface;
+
+                if (!Mathf.Approximately(side, appliedSideGrip[i]))
+                {
+                    appliedSideGrip[i] = side;
+                    wheels[i].sidewaysFriction = (front ? config.frontSidewaysFriction : config.rearSidewaysFriction).ToCurve(side);
+                }
+                if (!Mathf.Approximately(forward, appliedForwardGrip[i]))
+                {
+                    appliedForwardGrip[i] = forward;
+                    wheels[i].forwardFriction = config.forwardFriction.ToCurve(forward);
+                }
             }
         }
 
@@ -431,6 +463,23 @@ namespace Redline.Vehicle
             body.AddForce(-transform.up * (q * config.downforceArea));
         }
 
+        /// <summary>Drag through the centre of mass, so it slows the car without turning it.</summary>
+        void ApplyGrassResistance()
+        {
+            float onGrass = 0f;
+            for (int i = 0; i < 4; i++)
+                if (grounded[i]) onGrass += 0.25f * grassBlend[i];
+
+            Vector3 velocity = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
+            float speed = velocity.magnitude;
+            if (onGrass <= 0f || speed < 0.1f) return;
+
+            float force = Mathf.Min(config.grassMaxResistance,
+                                    config.grassRollingResistance + config.grassDragPerSpeedSq * speed * speed);
+            // Fades out below 2 m/s so it can't jitter a car that is nearly stopped.
+            body.AddForce(-velocity / speed * (force * onGrass * Mathf.Clamp01(speed / 2f)));
+        }
+
         void ApplyAntiRoll()
         {
             ApplyAntiRollAxle(FL, FR, config.frontAntiRoll);
@@ -497,11 +546,15 @@ namespace Redline.Vehicle
 
             engine.Reset();
             steerInput = 0f; steerAngle = 0f; tcFactor = 1f; driftBlend = 0f;
-            reverseMode = false; rearGrip = 1f; appliedRearGrip = -1f;
-            rearForwardGrip = 1f; appliedForwardGrip = -1f;
+            reverseMode = false; rearGrip = 1f; rearForwardGrip = 1f;
             donut = false; drifting = false; powerBlend = 0f;
             handbrakeArm = 0f; driftLowTimer = 0f; recoveryTimer = 0f; previousDriftAngle = 0f; slipRate = 0f;
-            for (int i = 0; i < 4; i++) absFactor[i] = 1f;
+            for (int i = 0; i < 4; i++)
+            {
+                absFactor[i] = 1f;
+                grassBlend[i] = 0f;
+                appliedSideGrip[i] = appliedForwardGrip[i] = -1f;
+            }
             body.WakeUp();
         }
     }
