@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: afe9a58ca6dda47bebd1ea2f43e82b98, type: 3}
+  m_Name: drift_serpentine
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Events.DriftZoneData
+  id: drift_serpentine
+  title: Serpentine
+  sStart: 3060
+  sEnd: 3990
+  stars:
+  - 800
+  - 1500
+  - 2300

@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Redline.Events
+{
+    /// <summary>Personal bests, stars and medals in a versioned JSON file. A bad file never stops the game.</summary>
+    public class SaveData
+    {
+        public const int Version = 1;
+        public const string FileName = "redline_records.json";
+
+        [Serializable]
+        public class Record
+        {
+            public string id;
+            public float best;
+            public int stars;      // traps and drift zones: 0-3; sprints: medal, 1 bronze to 3 gold
+            public float[] splits; // sprints: time at each checkpoint of the best run
+        }
+
+        [Serializable]
+        class Contents
+        {
+            public int version;
+            public List<Record> records = new List<Record>();
+        }
+
+        Contents contents = new Contents { version = Version };
+
+        public string Path { get; }
+        /// <summary>True if a damaged file was found; it was copied aside before being replaced.</summary>
+        public bool WasDamaged { get; private set; }
+
+        public SaveData(string path)
+        {
+            Path = path;
+            Load();
+        }
+
+        public static string DefaultPath
+        {
+            get
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(args, "-redlineSave");   // development checks write elsewhere
+                return Debug.isDebugBuild && i >= 0 && i + 1 < args.Length
+                    ? args[i + 1] : System.IO.Path.Combine(Application.persistentDataPath, FileName);
+            }
+        }
+
+        void Load()
+        {
+            try
+            {
+                if (!File.Exists(Path)) return;
+                var read = JsonUtility.FromJson<Contents>(File.ReadAllText(Path));
+                if (read == null || read.version < 1 || read.version > Version || read.records == null)
+                    throw new InvalidDataException("unknown version or no records");
+                contents = read;
+                contents.version = Version;
+            }
+            catch (Exception e)
+            {
+                WasDamaged = true;
+                Debug.LogWarning($"[Save] {Path} could not be read ({e.Message}); starting fresh.");
+                try { File.Copy(Path, Path + ".damaged", true); }
+                catch (Exception copy) { Debug.LogWarning("[Save] no backup: " + copy.Message); }
+            }
+        }
+
+        public Record Get(string id) => contents.records.Find(r => r.id == id);
+
+        /// <summary>Stores a result and returns true if it beat the previous best (or was the first).</summary>
+        public bool Submit(string id, float value, int stars, bool lowerIsBetter, float[] splits = null)
+        {
+            Record record = Get(id);
+            bool better = record == null || (lowerIsBetter ? value < record.best : value > record.best);
+            if (record == null) contents.records.Add(record = new Record { id = id });
+            if (better)
+            {
+                record.best = value;
+                record.splits = splits;
+            }
+            bool moreStars = stars > record.stars;
+            if (moreStars) record.stars = stars;
+            if (better || moreStars) Write();
+            return better;
+        }
+
+        void Write()
+        {
+            try
+            {
+                string temporary = Path + ".tmp";
+                File.WriteAllText(temporary, JsonUtility.ToJson(contents, true));
+                if (File.Exists(Path)) File.Replace(temporary, Path, null);
+                else File.Move(temporary, Path);
+            }
+            catch (Exception e) { Debug.LogWarning("[Save] not written: " + e.Message); }
+        }
+    }
+}

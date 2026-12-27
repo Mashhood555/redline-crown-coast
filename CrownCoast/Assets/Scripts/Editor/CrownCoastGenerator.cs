@@ -58,6 +58,7 @@ namespace Redline.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[CrownCoast] Built " + ScenePath);
+            EventBuilder.Build();   // the events hold references to the new car and camera
         }
 
         static bool OpenScene()

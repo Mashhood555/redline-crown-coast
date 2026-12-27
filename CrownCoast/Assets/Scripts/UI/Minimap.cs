@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using Redline.Events;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Redline.UI
+{
+    /// <summary>Bottom left: the roads around the car, turning with it, with a north mark and event icons.</summary>
+    public class Minimap
+    {
+        const int TextureSize = 1024;
+        const float Radius = 130f;                // UI units
+        const float MetresAcross = 420f;
+
+        readonly RectTransform content, north;
+        readonly List<RectTransform> icons = new List<RectTransform>();
+        readonly float perMetre, worldSize;
+        public readonly Texture2D Texture;
+
+        public Minimap(Transform parent, TMP_FontAsset font, EventManager events)
+        {
+            RoadMap map = events.Map;
+            worldSize = map.worldSize;
+            perMetre = 2f * Radius / MetresAcross;
+
+            RectTransform root = UiKit.Rect("Minimap", parent, Vector2.zero, new Vector2(40f, 36f), new Vector2(2f * Radius, 2f * Radius));
+            Image back = UiKit.Image(UiKit.Centre("Back", root, 0f, 0f, 2f * Radius, 2f * Radius), UiKit.Disc, UiKit.Panel);
+            back.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+
+            content = UiKit.Centre("Content", back.transform, 0f, 0f, worldSize * perMetre, worldSize * perMetre);
+            content.pivot = Vector2.zero;
+            var roads = content.gameObject.AddComponent<RawImage>();
+            roads.texture = Texture = Draw(map);
+            roads.raycastTarget = false;
+
+            foreach (SpeedTrap trap in events.Traps) Icon(trap.transform.position, "S", UiKit.Red, font);
+            foreach (DriftZone zone in events.Zones) Icon(zone.startGate.transform.position, "D", new Color(1f, 0.6f, 0.1f), font);
+            foreach (Sprint sprint in events.Sprints) Icon(sprint.startPoint.position, "R", new Color(0.15f, 0.55f, 0.95f), font);
+
+            UiKit.Image(UiKit.Centre("Car", root, 0f, 0f, 30f, 30f), UiKit.Arrow, UiKit.White);
+            north = UiKit.Centre("North", root, 0f, Radius, 30f, 30f);
+            UiKit.Image(north, UiKit.Disc, UiKit.Red);
+            UiKit.Text(UiKit.Centre("N", north, 0f, 0f, 30f, 30f), font, 20f, UiKit.White).text = "N";
+        }
+
+        void Icon(Vector3 world, string letter, Color colour, TMP_FontAsset font)
+        {
+            RectTransform icon = UiKit.Rect("Icon", content, Vector2.zero, new Vector2(world.x, world.z) * perMetre, new Vector2(26f, 26f));
+            icon.pivot = new Vector2(0.5f, 0.5f);
+            UiKit.Image(icon, UiKit.Disc, colour);
+            UiKit.Text(UiKit.Centre("Letter", icon, 0f, 0f, 26f, 26f), font, 17f, UiKit.White).text = letter;
+            icons.Add(icon);
+        }
+
+        Texture2D Draw(RoadMap map)
+        {
+            var pixels = new Color32[TextureSize * TextureSize];
+            float scale = TextureSize / map.worldSize;
+            var colour = new Color32(235, 235, 235, 255);
+            foreach (RoadMap.Road road in map.roads)
+            {
+                int segments = road.closed ? road.points.Length : road.points.Length - 1;
+                float radius = Mathf.Max(2f, road.width * 0.5f * scale * 1.3f);
+                for (int i = 0; i < segments; i++)
+                {
+                    Vector3 a = road.points[i] * scale, b = road.points[(i + 1) % road.points.Length] * scale;
+                    int steps = Mathf.CeilToInt(Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z))) + 1;
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        Vector3 p = Vector3.Lerp(a, b, k / (float)steps);
+                        for (int y = (int)(p.z - radius); y <= p.z + radius; y++)
+                            for (int x = (int)(p.x - radius); x <= p.x + radius; x++)
+                                if (x >= 0 && y >= 0 && x < TextureSize && y < TextureSize
+                                    && (x - p.x) * (x - p.x) + (y - p.z) * (y - p.z) <= radius * radius)
+                                    pixels[y * TextureSize + x] = colour;
+                    }
+                }
+            }
+            var texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            return texture;
+        }
+
+        public void Tick(Transform car)
+        {
+            float yaw = car.eulerAngles.y;
+            Quaternion turn = Quaternion.Euler(0f, 0f, yaw);
+            content.localRotation = turn;
+            content.anchoredPosition = -(Vector2)(turn * new Vector3(car.position.x * perMetre, car.position.z * perMetre, 0f));
+            Quaternion upright = Quaternion.Euler(0f, 0f, -yaw);
+            foreach (RectTransform icon in icons) icon.localRotation = upright;
+            north.anchoredPosition = turn * new Vector3(0f, Radius - 4f, 0f);
+        }
+    }
+}

@@ -8,7 +8,7 @@ namespace Redline.Vehicle
     {
         [SerializeField] VehicleController vehicle;
         [SerializeField] VehicleInput input;
-        [SerializeField] bool visible = true;
+        bool visible;   // off until F1; the HUD shows what a player needs
 
         readonly StringBuilder sb = new StringBuilder(128);
         string text = "";

@@ -19,9 +19,12 @@ namespace Redline.EditorTools
     {
         public const string DressingName = "Dressing";
         const string DressingDir = "Assets/World/Dressing";
+        const float BloomClamp = 8f;
         const float CellSize = 250f;
         const float TreeDistance = 700f;
         const int DetailRes = 1024;
+        const string GrassShaderPath = "Assets/Materials/World/Grass.shader";
+        static Terrain currentTerrain;
 
         [MenuItem("REDLINE/Dress Crown Coast")]
         public static void Dress()
@@ -260,40 +263,40 @@ namespace Redline.EditorTools
 
         // ------------------------------------------------------------------ grass
 
-        /// <summary>A clump of opaque triangle blades: cheaper on a tile-based GPU than cut-out cards.</summary>
+        /// <summary>A clump of thin opaque triangle blades: cheaper on a tile-based GPU than cut-out cards.</summary>
         static GameObject GrassClump()
         {
             var random = new System.Random(5);
             var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
             var triangles = new List<int>();
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < 22; i++)
             {
-                float turn = (float)random.NextDouble() * Mathf.PI * 2f, out_ = (float)random.NextDouble() * 0.45f;
+                float turn = (float)random.NextDouble() * Mathf.PI * 2f, out_ = (float)random.NextDouble() * 0.55f;
                 var foot = new Vector3(Mathf.Cos(turn) * out_, -0.03f, Mathf.Sin(turn) * out_);
-                float face = (float)random.NextDouble() * Mathf.PI * 2f, height = 0.16f + (float)random.NextDouble() * 0.16f;
-                var side = new Vector3(Mathf.Cos(face), 0f, Mathf.Sin(face)) * 0.035f;
-                var lean = new Vector3(foot.x, 0f, foot.z) * 0.35f;
+                float face = (float)random.NextDouble() * Mathf.PI * 2f, height = 0.2f + (float)random.NextDouble() * 0.09f;
+                var side = new Vector3(Mathf.Cos(face), 0f, Mathf.Sin(face)) * 0.011f;
+                var lean = new Vector3(foot.x, 0f, foot.z) * 0.25f;
                 int first = vertices.Count;
                 vertices.Add(foot - side);
                 vertices.Add(foot + side);
                 vertices.Add(foot + lean + Vector3.up * height);
-                for (int k = 0; k < 3; k++) normals.Add(Vector3.up);   // lit like the ground it stands on
+                uv.Add(Vector2.zero);
+                uv.Add(Vector2.zero);
+                uv.Add(Vector2.right);
                 triangles.AddRange(new[] { first, first + 2, first + 1 });
             }
             var mesh = new Mesh { name = "GrassClump" };
             mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uv);
             mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             AssetDatabase.CreateAsset(mesh, DressingDir + "/GrassClump.asset");
 
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { enableInstancing = true };
-            material.SetColor("_BaseColor", new Color(0.42f, 0.48f, 0.19f));
-            material.SetFloat("_Smoothness", 0f);
-            material.SetFloat("_Cull", (float)CullMode.Off);
-            material.SetFloat("_SpecularHighlights", 0f);
-            material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            var material = new Material(AssetDatabase.LoadAssetAtPath<Shader>(GrassShaderPath)) { enableInstancing = true };
+            material.SetColor("_BaseColor", GroundColour());
+            material.SetColor("_TipColor", GroundColour() * 1.18f);
             AssetDatabase.CreateAsset(material, DressingDir + "/Grass.mat");
 
             var go = new GameObject("GrassClump", typeof(MeshFilter), typeof(MeshRenderer));
@@ -306,12 +309,37 @@ namespace Redline.EditorTools
             return prefab;
         }
 
+        /// <summary>The average colour of the two grassy terrain layers, so the blades grow out of the ground's own colour.</summary>
+        static Color GroundColour()
+        {
+            TerrainLayer[] layers = currentTerrain.terrainData.terrainLayers;
+            Color sum = Color.black;
+            for (int i = 0; i < 2; i++)
+            {
+                Texture2D texture = layers[i].diffuseTexture;
+                // Through a render texture, because the layer textures are not CPU-readable.
+                var small = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(texture, small);
+                var pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = small;
+                pixel.ReadPixels(new Rect(0f, 0f, 1f, 1f), 0, 0);
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(small);
+                sum += pixel.GetPixel(0, 0) * 0.5f;
+                Object.DestroyImmediate(pixel);
+            }
+            sum.a = 1f;
+            return sum;
+        }
+
         /// <summary>Short grass in a band beside the roads, on grassy ground only, never on asphalt, shoulders or slabs.</summary>
         static void BuildGrass(Terrain terrain, WorldPlacement placement)
         {
             const float near = 3.5f, far = 22f;
             const int most = 7;
             TerrainData data = terrain.terrainData;
+            currentTerrain = terrain;
             float cell = layout.size / DetailRes;
 
             var edge = new float[DetailRes, DetailRes];   // distance to the nearest asphalt edge
@@ -361,7 +389,7 @@ namespace Redline.EditorTools
                 new DetailPrototype
                 {
                     prototype = GrassClump(), usePrototypeMesh = true, useInstancing = true, renderMode = DetailRenderMode.VertexLit,
-                    minWidth = 0.8f, maxWidth = 1.4f, minHeight = 0.7f, maxHeight = 1.3f,
+                    minWidth = 0.85f, maxWidth = 1.2f, minHeight = 0.85f, maxHeight = 1.2f,
                     healthyColor = Color.white, dryColor = Color.white, noiseSpread = 0.3f, positionJitter = 1f, alignToGround = 1f,
                 }
             };
@@ -382,6 +410,7 @@ namespace Redline.EditorTools
             bloom.intensity.Override(0.3f);
             bloom.threshold.Override(1.05f);
             bloom.scatter.Override(0.6f);
+            bloom.clamp.Override(BloomClamp);   // safety net: one bad or very bright pixel cannot flood the screen
             profile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
             var grade = profile.Add<ColorAdjustments>();
             grade.postExposure.Override(0.15f);

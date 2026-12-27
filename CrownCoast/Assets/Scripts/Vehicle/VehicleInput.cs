@@ -16,17 +16,19 @@ namespace Redline.Vehicle
         float ovThrottle, ovBrake, ovSteer;
         bool ovHandbrake;
 
-        public float Throttle => overrideActive ? ovThrottle : throttleAction.ReadValue<float>();
-        public float Brake => overrideActive ? ovBrake : brakeAction.ReadValue<float>();
+        public float Throttle => Locked ? 0f : overrideActive ? ovThrottle : throttleAction.ReadValue<float>();
+        public float Brake => Locked ? 0f : overrideActive ? ovBrake : brakeAction.ReadValue<float>();
         /// <summary>Raw steering, -1 (left) to +1 (right). Smoothing happens in the controller.</summary>
-        public float Steer => overrideActive ? ovSteer : steerAction.ReadValue<float>();
-        public bool Handbrake => overrideActive ? ovHandbrake : handbrakeAction.IsPressed();
+        public float Steer => Locked ? 0f : overrideActive ? ovSteer : steerAction.ReadValue<float>();
+        public bool Handbrake => Locked || (overrideActive ? ovHandbrake : handbrakeAction.IsPressed());
 
         public bool ResetPressed => resetAction.WasPressedThisFrame();
         public bool CameraTogglePressed => cameraAction.WasPressedThisFrame();
         public bool DebugTogglePressed => debugAction.WasPressedThisFrame();
 
         public bool OverrideActive => overrideActive;
+        /// <summary>Holds the car for a race countdown: no throttle, brake or steering, handbrake on.</summary>
+        public bool Locked { get; set; }
 
         /// <summary>Replaces player input until ClearOverride is called (used by tests).</summary>
         public void SetOverride(float throttle, float brake, float steer, bool handbrake)

@@ -383,6 +383,7 @@ namespace Redline.EditorTools
             audioSo.ApplyModifiedPropertiesWithoutUndo();
 
             var data = GetOrAdd<UniversalAdditionalCameraData>(camT.gameObject);
+            data.stopNaN = true;   // safety net against bad pixels reaching bloom and motion blur
             data.renderPostProcessing = true;
             EditorUtility.SetDirty(data);
 

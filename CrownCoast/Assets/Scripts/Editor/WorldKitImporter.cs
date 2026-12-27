@@ -20,6 +20,7 @@ namespace Redline.EditorTools
         public const string PrefabDir = KitDir + "/Prefabs";
         const string KitPath = KitDir + "/kit.json";
         const float AlphaCutoff = 0.4f;
+        const float GlassAlpha = 0.25f;
 
         [Serializable] public class MaterialInfo
         {
@@ -143,11 +144,33 @@ namespace Redline.EditorTools
                     material.SetFloat("_Cull", (float)CullMode.Off);   // render face Both
                     material.doubleSidedGI = true;
                 }
+                if (info.name == "WK_Glass_Clear") MakeTransparent(material, GlassAlpha);
                 EditorUtility.SetDirty(material);
                 result[info.name] = material;
             }
             AssetDatabase.SaveAssets();
             return result;
+        }
+
+        /// <summary>Alpha-blended glass: URP Lit's transparent surface, without depth writes or a shadow.</summary>
+        static void MakeTransparent(Material material, float alpha)
+        {
+            Color colour = material.GetColor("_BaseColor");
+            colour.a = alpha;
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_BlendModePreserveSpecular", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.SetShaderPassEnabled("DepthOnly", false);
         }
 
         // ------------------------------------------------------------------ models
@@ -216,7 +239,7 @@ namespace Redline.EditorTools
             if (info.kind == "building") { lod1 = 220f; cull = 0f; }
             else if (info.name.StartsWith("Container")) { lod1 = 120f; cull = 800f; }
             else if (info.kind == "industrial") { lod1 = 250f; cull = 0f; }
-            else if (info.kind == "rock") { lod1 = 70f; cull = 400f; }
+            else if (info.kind == "rock") { lod1 = 250f; cull = 450f; }   // LOD1 is very coarse
             else if (info.name.StartsWith("Bush")) { lod1 = 45f; cull = 180f; }
             else if (info.kind == "tree") { lod1 = 70f; cull = 0f; }          // the terrain's tree distance ends them
             else if (info.name == "Billboard") { lod1 = 150f; cull = 700f; }

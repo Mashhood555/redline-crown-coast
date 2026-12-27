@@ -87,11 +87,14 @@ namespace Redline.EditorTools
             RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.85f);
             RenderSettings.fogDensity = 0.0003f;
 
-            // Shadow distance lives in the URP asset of the active quality level, not in ProjectSettings.
+            // Both live in the URP asset of the active quality level, not in ProjectSettings.
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (urp != null && !Mathf.Approximately(urp.shadowDistance, ShadowDistance))
+            if (urp != null && (!Mathf.Approximately(urp.shadowDistance, ShadowDistance) || urp.useSRPBatcher))
             {
                 urp.shadowDistance = ShadowDistance;
+                // With the SRP Batcher on, macOS players (URP 17.6, Metal) wrote NaN pixels on kit meshes, which
+                // bloom spread into white balls with black centres. The Editor never shows it.
+                urp.useSRPBatcher = false;
                 EditorUtility.SetDirty(urp);
             }
         }
