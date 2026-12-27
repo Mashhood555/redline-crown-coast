@@ -328,6 +328,14 @@ namespace Redline.EditorTools
             if (carObj == null) { Debug.LogError("[VehicleRigSetup] No PlayerCar instance with a VehicleController in the scene."); return; }
             if (cameras == null) { Debug.LogError("[VehicleRigSetup] 'Cameras' group not found in the scene."); return; }
 
+            SetupCameraRig(carObj, cameras);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+
+        /// <summary>Camera, listener, speed blur and audio wiring for a car instance. Also used by the world generator.</summary>
+        internal static void SetupCameraRig(GameObject carObj, Transform cameras)
+        {
             Transform overview = cameras.Find("OverviewCamera");
             Transform camT = cameras.Find("VehicleCamera");
             bool created = camT == null;
@@ -390,8 +398,6 @@ namespace Redline.EditorTools
             }
 
             EditorUtility.SetDirty(camT.gameObject);
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
         }
 
         static void AssignBrakeLight(SerializedObject visuals, Transform model)
