@@ -35,6 +35,7 @@ namespace Redline.EditorTools
             Scene scene = SceneManager.GetActiveScene();
             foreach (GameObject existing in scene.GetRootGameObjects())
                 if (existing.name == RootName) Object.DestroyImmediate(existing);
+            RemoveDressing();   // its trees and grass live in the terrain data that is about to be replaced
 
             AssetDatabase.DeleteAsset(OutputDir);
             AssetDatabase.CreateFolder("Assets/World", "Generated");
@@ -51,6 +52,7 @@ namespace Redline.EditorTools
             BuildSea(Group("Sea", root), terrain);
             BuildSky(Group("Lighting", root));
             BuildCar(root);
+            if (WorldKitImporter.LoadPrefab("Tower_A") != null) BuildDressing(terrain);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

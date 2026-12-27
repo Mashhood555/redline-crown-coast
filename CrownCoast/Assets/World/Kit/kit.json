@@ -1,0 +1,1121 @@
+{
+ "materials": [
+  {
+   "name": "WK_Glass_Blue",
+   "texture": "facade_glass",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.9,
+   "metallic": 0.3,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Glass_Green",
+   "texture": "facade_glass",
+   "color": [
+    0.85,
+    1.1,
+    0.95
+   ],
+   "smoothness": 0.9,
+   "metallic": 0.3,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Glass_Bronze",
+   "texture": "facade_glass",
+   "color": [
+    1.5,
+    1.12,
+    0.85
+   ],
+   "smoothness": 0.9,
+   "metallic": 0.3,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Office",
+   "texture": "facade_office",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Office_Warm",
+   "texture": "facade_office",
+   "color": [
+    1.0,
+    0.9,
+    0.76
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Shop",
+   "texture": "facade_shop",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stucco_White",
+   "texture": "facade_med",
+   "color": [
+    0.95,
+    0.94,
+    0.9
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stucco_Cream",
+   "texture": "facade_med",
+   "color": [
+    0.95,
+    0.84,
+    0.64
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stucco_Terracotta",
+   "texture": "facade_med",
+   "color": [
+    0.86,
+    0.52,
+    0.36
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stucco_Sand",
+   "texture": "facade_med",
+   "color": [
+    0.88,
+    0.74,
+    0.55
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stucco_Sky",
+   "texture": "facade_med",
+   "color": [
+    0.66,
+    0.78,
+    0.84
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Roof_Tile",
+   "texture": "roof_tile",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Roof_Flat",
+   "texture": "roof_flat",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Paving",
+   "texture": "paving",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Rock",
+   "texture": "rock",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Stone",
+   "texture": "rock",
+   "color": [
+    1.25,
+    1.15,
+    1.0
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Plaster",
+   "texture": "roof_flat",
+   "color": [
+    1.35,
+    1.32,
+    1.25
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Container_Red",
+   "texture": "metal_corrugated",
+   "color": [
+    0.62,
+    0.12,
+    0.09
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.2,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Container_Blue",
+   "texture": "metal_corrugated",
+   "color": [
+    0.09,
+    0.22,
+    0.42
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.2,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Container_Green",
+   "texture": "metal_corrugated",
+   "color": [
+    0.12,
+    0.34,
+    0.22
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.2,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Container_Orange",
+   "texture": "metal_corrugated",
+   "color": [
+    0.8,
+    0.34,
+    0.07
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.2,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Container_Grey",
+   "texture": "metal_corrugated",
+   "color": [
+    0.55,
+    0.57,
+    0.58
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.2,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Siding_Grey",
+   "texture": "metal_corrugated",
+   "color": [
+    0.66,
+    0.69,
+    0.7
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Siding_Blue",
+   "texture": "metal_corrugated",
+   "color": [
+    0.3,
+    0.42,
+    0.52
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Siding_Rust",
+   "texture": "metal_corrugated",
+   "color": [
+    0.58,
+    0.38,
+    0.27
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Metal_Roof",
+   "texture": "metal_corrugated",
+   "color": [
+    0.5,
+    0.52,
+    0.54
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_White_Metal",
+   "texture": null,
+   "color": [
+    0.8,
+    0.8,
+    0.77
+   ],
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Metal_Light",
+   "texture": null,
+   "color": [
+    0.55,
+    0.57,
+    0.58
+   ],
+   "smoothness": 0.5,
+   "metallic": 0.6,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Metal_Dark",
+   "texture": null,
+   "color": [
+    0.07,
+    0.075,
+    0.08
+   ],
+   "smoothness": 0.45,
+   "metallic": 0.5,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Black",
+   "texture": null,
+   "color": [
+    0.02,
+    0.02,
+    0.02
+   ],
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Yellow",
+   "texture": null,
+   "color": [
+    0.85,
+    0.6,
+    0.04
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Red",
+   "texture": null,
+   "color": [
+    0.65,
+    0.06,
+    0.04
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Crane",
+   "texture": null,
+   "color": [
+    0.78,
+    0.2,
+    0.06
+   ],
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Wood",
+   "texture": null,
+   "color": [
+    0.33,
+    0.2,
+    0.11
+   ],
+   "smoothness": 0.25,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Lamp",
+   "texture": null,
+   "color": [
+    1,
+    0.93,
+    0.78
+   ],
+   "smoothness": 0.3,
+   "metallic": 0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": [
+    1,
+    0.85,
+    0.6
+   ]
+  },
+  {
+   "name": "WK_Glass_Clear",
+   "texture": null,
+   "color": [
+    0.55,
+    0.68,
+    0.7
+   ],
+   "smoothness": 0.92,
+   "metallic": 0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Billboard",
+   "texture": "billboard",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Bark",
+   "texture": "bark",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Bark_Palm",
+   "texture": "bark_palm",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": false,
+   "doubleSided": false,
+   "emission": null
+  },
+  {
+   "name": "WK_Leaf_Palm",
+   "texture": "leaf_palm",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": true,
+   "doubleSided": true,
+   "emission": null
+  },
+  {
+   "name": "WK_Leaf_Broad",
+   "texture": "leaf_broad",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": true,
+   "doubleSided": true,
+   "emission": null
+  },
+  {
+   "name": "WK_Leaf_Olive",
+   "texture": "leaf_olive",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": true,
+   "doubleSided": true,
+   "emission": null
+  },
+  {
+   "name": "WK_Leaf_Pine",
+   "texture": "leaf_pine",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": true,
+   "doubleSided": true,
+   "emission": null
+  },
+  {
+   "name": "WK_Leaf_Cypress",
+   "texture": "leaf_pine",
+   "color": [
+    0.95,
+    1.05,
+    0.8
+   ],
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "alphaClip": true,
+   "doubleSided": true,
+   "emission": null
+  }
+ ],
+ "models": [
+  {
+   "name": "Tower_A",
+   "kind": "building",
+   "width": 39.0,
+   "depth": 40.2,
+   "height": 121.0,
+   "triangles": [
+    238,
+    60
+   ]
+  },
+  {
+   "name": "Tower_B",
+   "kind": "building",
+   "width": 42.0,
+   "depth": 31.2,
+   "height": 93.5,
+   "triangles": [
+    232,
+    50
+   ]
+  },
+  {
+   "name": "Tower_C",
+   "kind": "building",
+   "width": 36.0,
+   "depth": 37.2,
+   "height": 80.3,
+   "triangles": [
+    188,
+    40
+   ]
+  },
+  {
+   "name": "Tower_D",
+   "kind": "building",
+   "width": 39.0,
+   "depth": 31.2,
+   "height": 62.33,
+   "triangles": [
+    200,
+    50
+   ]
+  },
+  {
+   "name": "Office_A",
+   "kind": "building",
+   "width": 36.0,
+   "depth": 25.2,
+   "height": 32.77,
+   "triangles": [
+    192,
+    40
+   ]
+  },
+  {
+   "name": "Office_B",
+   "kind": "building",
+   "width": 33.0,
+   "depth": 25.2,
+   "height": 39.37,
+   "triangles": [
+    190,
+    50
+   ]
+  },
+  {
+   "name": "Office_C",
+   "kind": "building",
+   "width": 27.0,
+   "depth": 28.2,
+   "height": 25.94,
+   "triangles": [
+    168,
+    40
+   ]
+  },
+  {
+   "name": "Hotel",
+   "kind": "building",
+   "width": 42.0,
+   "depth": 19.21,
+   "height": 29.43,
+   "triangles": [
+    6436,
+    30
+   ]
+  },
+  {
+   "name": "Apartment_A",
+   "kind": "building",
+   "width": 25.4,
+   "depth": 16.91,
+   "height": 21.5,
+   "triangles": [
+    2170,
+    48
+   ]
+  },
+  {
+   "name": "Apartment_B",
+   "kind": "building",
+   "width": 19.4,
+   "depth": 16.91,
+   "height": 18.2,
+   "triangles": [
+    1210,
+    48
+   ]
+  },
+  {
+   "name": "Apartment_C",
+   "kind": "building",
+   "width": 30.0,
+   "depth": 16.21,
+   "height": 22.73,
+   "triangles": [
+    3374,
+    30
+   ]
+  },
+  {
+   "name": "Apartment_D",
+   "kind": "building",
+   "width": 22.4,
+   "depth": 16.91,
+   "height": 21.5,
+   "triangles": [
+    1594,
+    48
+   ]
+  },
+  {
+   "name": "Villa_A",
+   "kind": "building",
+   "width": 16.4,
+   "depth": 13.91,
+   "height": 10.24,
+   "triangles": [
+    624,
+    38
+   ]
+  },
+  {
+   "name": "Villa_B",
+   "kind": "building",
+   "width": 13.4,
+   "depth": 13.91,
+   "height": 6.94,
+   "triangles": [
+    432,
+    38
+   ]
+  },
+  {
+   "name": "Villa_C",
+   "kind": "building",
+   "width": 19.4,
+   "depth": 13.91,
+   "height": 10.24,
+   "triangles": [
+    816,
+    38
+   ]
+  },
+  {
+   "name": "Warehouse_A",
+   "kind": "building",
+   "width": 45.0,
+   "depth": 32.35,
+   "height": 17.82,
+   "triangles": [
+    184,
+    76
+   ]
+  },
+  {
+   "name": "Warehouse_B",
+   "kind": "building",
+   "width": 35.0,
+   "depth": 48.35,
+   "height": 14.52,
+   "triangles": [
+    162,
+    66
+   ]
+  },
+  {
+   "name": "Warehouse_C",
+   "kind": "building",
+   "width": 27.0,
+   "depth": 24.35,
+   "height": 12.48,
+   "triangles": [
+    110,
+    56
+   ]
+  },
+  {
+   "name": "Palm_A",
+   "kind": "tree",
+   "width": 6.18,
+   "depth": 6.3,
+   "height": 9.7,
+   "triangles": [
+    558,
+    167
+   ]
+  },
+  {
+   "name": "Palm_B",
+   "kind": "tree",
+   "width": 5.98,
+   "depth": 5.96,
+   "height": 12.35,
+   "triangles": [
+    558,
+    167
+   ]
+  },
+  {
+   "name": "Palm_C",
+   "kind": "tree",
+   "width": 6.03,
+   "depth": 5.98,
+   "height": 7.04,
+   "triangles": [
+    558,
+    167
+   ]
+  },
+  {
+   "name": "Pine_A",
+   "kind": "tree",
+   "width": 9.76,
+   "depth": 9.0,
+   "height": 13.39,
+   "triangles": [
+    262,
+    64
+   ]
+  },
+  {
+   "name": "Pine_B",
+   "kind": "tree",
+   "width": 6.89,
+   "depth": 7.26,
+   "height": 16.78,
+   "triangles": [
+    262,
+    72
+   ]
+  },
+  {
+   "name": "Cypress",
+   "kind": "tree",
+   "width": 3.01,
+   "depth": 3.33,
+   "height": 11.41,
+   "triangles": [
+    354,
+    100
+   ]
+  },
+  {
+   "name": "Olive",
+   "kind": "tree",
+   "width": 5.58,
+   "depth": 5.01,
+   "height": 5.69,
+   "triangles": [
+    236,
+    56
+   ]
+  },
+  {
+   "name": "Oak",
+   "kind": "tree",
+   "width": 9.81,
+   "depth": 9.15,
+   "height": 9.95,
+   "triangles": [
+    294,
+    74
+   ]
+  },
+  {
+   "name": "Bush_A",
+   "kind": "tree",
+   "width": 2.49,
+   "depth": 2.56,
+   "height": 1.75,
+   "triangles": [
+    100,
+    22
+   ]
+  },
+  {
+   "name": "Bush_B",
+   "kind": "tree",
+   "width": 2.06,
+   "depth": 2.23,
+   "height": 1.33,
+   "triangles": [
+    96,
+    20
+   ]
+  },
+  {
+   "name": "Rock_A",
+   "kind": "rock",
+   "width": 2.64,
+   "depth": 2.4,
+   "height": 1.61,
+   "triangles": [
+    320,
+    20
+   ]
+  },
+  {
+   "name": "Rock_B",
+   "kind": "rock",
+   "width": 5.9,
+   "depth": 4.59,
+   "height": 3.24,
+   "triangles": [
+    320,
+    20
+   ]
+  },
+  {
+   "name": "Rock_C",
+   "kind": "rock",
+   "width": 9.39,
+   "depth": 8.73,
+   "height": 6.15,
+   "triangles": [
+    320,
+    20
+   ]
+  },
+  {
+   "name": "Street_Lamp",
+   "kind": "prop",
+   "width": 0.34,
+   "depth": 2.87,
+   "height": 8.36,
+   "triangles": [
+    100,
+    50
+   ]
+  },
+  {
+   "name": "Billboard",
+   "kind": "prop",
+   "width": 11.0,
+   "depth": 2.35,
+   "height": 9.0,
+   "triangles": [
+    128,
+    32
+   ]
+  },
+  {
+   "name": "Chevron_Sign",
+   "kind": "prop",
+   "width": 1.54,
+   "depth": 0.13,
+   "height": 1.5,
+   "triangles": [
+    32,
+    32
+   ]
+  },
+  {
+   "name": "Bench",
+   "kind": "prop",
+   "width": 1.8,
+   "depth": 0.52,
+   "height": 0.95,
+   "triangles": [
+    42,
+    42
+   ]
+  },
+  {
+   "name": "Bus_Shelter",
+   "kind": "prop",
+   "width": 4.4,
+   "depth": 1.7,
+   "height": 2.62,
+   "triangles": [
+    54,
+    54
+   ]
+  },
+  {
+   "name": "Stone_Wall",
+   "kind": "prop",
+   "width": 8.0,
+   "depth": 0.45,
+   "height": 0.9,
+   "triangles": [
+    10,
+    10
+   ]
+  },
+  {
+   "name": "Storage_Tank",
+   "kind": "industrial",
+   "width": 14.16,
+   "depth": 14.73,
+   "height": 10.8,
+   "triangles": [
+    228,
+    48
+   ]
+  },
+  {
+   "name": "Harbour_Crane",
+   "kind": "industrial",
+   "width": 20.6,
+   "depth": 74.0,
+   "height": 51.13,
+   "triangles": [
+    272,
+    272
+   ]
+  },
+  {
+   "name": "Chimney",
+   "kind": "industrial",
+   "width": 5.2,
+   "depth": 5.2,
+   "height": 40.0,
+   "triangles": [
+    110,
+    54
+   ]
+  },
+  {
+   "name": "Container_Red",
+   "kind": "industrial",
+   "width": 2.52,
+   "depth": 12.31,
+   "height": 2.62,
+   "triangles": [
+    90,
+    10
+   ]
+  },
+  {
+   "name": "Container_Blue",
+   "kind": "industrial",
+   "width": 2.52,
+   "depth": 12.31,
+   "height": 2.62,
+   "triangles": [
+    90,
+    10
+   ]
+  },
+  {
+   "name": "Container_Green",
+   "kind": "industrial",
+   "width": 2.52,
+   "depth": 12.31,
+   "height": 2.62,
+   "triangles": [
+    90,
+    10
+   ]
+  },
+  {
+   "name": "Container_Orange",
+   "kind": "industrial",
+   "width": 2.52,
+   "depth": 12.31,
+   "height": 2.62,
+   "triangles": [
+    90,
+    10
+   ]
+  },
+  {
+   "name": "Container_Grey",
+   "kind": "industrial",
+   "width": 2.52,
+   "depth": 12.31,
+   "height": 2.62,
+   "triangles": [
+    90,
+    10
+   ]
+  }
+ ]
+}

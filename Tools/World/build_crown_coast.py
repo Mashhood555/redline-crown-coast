@@ -119,9 +119,10 @@ def build_roads():
     add("Valley Road", "main", 12.0, [(1400, 830, 0, 8), (1400, 1060, 130, 23), (1180, 1280, 110, 49),
         (1300, 1530, 90, 77), (1130, 1760, 80, 104), (main[j, 0], main[j, 2], 0, 126)], (top, 0))
     ind = add("Industrial Road", "service", 13.0, [(300, 1060, 0, 14), (620, 1060, 40, 10), (620, 480, 40, 8), (314, 480, 0, 8)], (0, 0))
-    roads[top]["pts"][:, 1] = np.where(roads[top]["pts"][:, 0] < 900, np.interp(roads[top]["pts"][:, 0], (620, 700, 900),
-        (roads[ind]["pts"][nearest(roads[ind]["pts"], 620, 830)[0], 1], 9, 8)), roads[top]["pts"][:, 1])
-    add("Dock Road", "service", 13.0, [(315, 770, 0, 9), (620, 770, 0, 9)], (0, ind))
+    west = roads[top]["pts"]                              # meet Industrial Road without a step
+    lift = roads[ind]["pts"][nearest(roads[ind]["pts"], 620, 830)[0], 1] - west[0, 1]
+    west[:, 1] += lift * (1 - sstep(west[:, 0], 640, 800))
+    add("Dock Road", "service", 13.0, [(300, 770, 0, 9), (620, 770, 0, 9)], (0, ind))
     # where roads cross, the smaller road takes the height of the bigger one
     for _ in range(3):
         for c in crossings(roads):

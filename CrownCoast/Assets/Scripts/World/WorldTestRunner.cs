@@ -5,10 +5,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Redline.Vehicle;
+using Unity.Profiling;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 namespace Redline.World
 {
@@ -20,6 +22,9 @@ namespace Redline.World
     {
         const float FastTimeScale = 4f;   // fixedDeltaTime is unchanged, so the physics is identical
         const float WheelBase = 2.7f;
+        const int ExpectedJunctions = 23;
+        const float TargetFps = 90f;
+        const float Shoulder = 1.5f;
 
         /// <summary>Counts body collisions; WheelColliders never raise these.</summary>
         class CollisionCounter : MonoBehaviour
@@ -51,6 +56,16 @@ namespace Redline.World
                     if (i > 0) D[i] = D[i - 1] + WorldLayout.Flat(P[i - 1], P[i]);
                 }
                 Length = D[n - 1];
+            }
+
+            /// <summary>A closed route through the given points (the first repeated at the end).</summary>
+            public Line(List<Vector3> points)
+            {
+                Closed = true;
+                P = points.ToArray();
+                D = new float[P.Length];
+                for (int i = 1; i < P.Length; i++) D[i] = D[i - 1] + WorldLayout.Flat(P[i - 1], P[i]);
+                Length = D[P.Length - 1];
             }
 
             /// <summary>Open roads carry on straight past their ends, so a car can be driven across a junction.</summary>
@@ -137,15 +152,20 @@ namespace Redline.World
             Time.timeScale = FastTimeScale;
             Log("Road data repairs: " + (layout.Repairs.Length > 0 ? layout.Repairs : "none"));
             yield return step;
+            yield return Guard("Object counts", Counts(), 60f);
+            yield return Guard("Dressing clear of roads", ClearOfRoads(), 600f);
             yield return Guard("Road raycasts", Raycasts(), 120f);
             yield return Guard("Wheels on asphalt", WheelsOnRoads(), 600f);
             yield return Guard("Wheels on grass", WheelsOnGrass(), 120f);
             yield return Guard("Tyre marks on road", TyreMarks(), 30f);
             yield return Guard("Junctions at 50 km/h", Junctions(), 900f);
-            yield return Guard("Autopilot Crown Loop", Autopilot("Crown Loop"), 900f);
-            yield return Guard("Autopilot Valley Road", Autopilot("Valley Road"), 300f);
-            yield return Guard("Autopilot City North Street", Autopilot("City North Street"), 300f);
-            yield return Guard("Autopilot Industrial Road", Autopilot("Industrial Road"), 300f);
+            yield return Guard("Autopilot Crown Loop", Autopilot("Crown Loop", new Line(layout, Find("Crown Loop")), layout.roads[Find("Crown Loop")].HalfWidth), 900f);
+            yield return Guard("Autopilot Valley Road", Autopilot("Valley Road", new Line(layout, Find("Valley Road")), layout.roads[Find("Valley Road")].HalfWidth), 300f);
+            yield return Guard("Autopilot City North Street", Autopilot("City North Street", new Line(layout, Find("City North Street")), layout.roads[Find("City North Street")].HalfWidth), 300f);
+            yield return Guard("Autopilot Industrial Road", Autopilot("Industrial Road", new Line(layout, Find("Industrial Road")), layout.roads[Find("Industrial Road")].HalfWidth), 300f);
+            yield return Guard("Autopilot city lap", Autopilot("city street lap", CityLap(), 6f), 600f);
+            yield return Guard("Crash into a building", CrashBuilding(), 120f);
+            yield return Guard("Crash into a tree trunk", CrashTree(), 120f);
             yield return Guard("Fall recovery", FallTest(), 60f);
             yield return Guard("Frame rate", FrameRate(), 600f);
             Result("Audio listeners", "1", FindObjectsByType<AudioListener>().Length.ToString(), FindObjectsByType<AudioListener>().Length == 1);
@@ -329,6 +349,8 @@ namespace Redline.World
                     nearRoad |= distance < road.HalfWidth + 6f;
                 }
                 if (nearRoad) continue;
+                // Not inside or against a building, rock or trunk.
+                if (Physics.CheckBox(hit.point + Vector3.up * 1.6f, new Vector3(3.5f, 0.8f, 3.5f))) continue;
                 places++;
                 Put(hit.point + Vector3.up * 0.1f, Vector3.ProjectOnPlane(Vector3.forward, hit.normal));
                 yield return Wait(1f);
@@ -445,11 +467,41 @@ namespace Redline.World
 
         // ---------------------------------------------------------------- autopilot
 
-        IEnumerator Autopilot(string name)
+        /// <summary>Once round the city: waterfront, Avenue 1600, City North Street, Avenue 1000, with rounded corners.</summary>
+        Line CityLap()
         {
-            int road = Find(name);
-            var line = new Line(layout, road);
-            float halfWidth = layout.roads[road].HalfWidth;
+            var corners = new[]
+            {
+                new Vector3(999.69f, 0f, 221.73f), new Vector3(1599.73f, 0f, 214.32f),
+                new Vector3(1600.64f, 0f, 830f), new Vector3(1000.25f, 0f, 830f),
+            };
+            const float radius = 12f;   // stays well inside the junctions
+            var points = new List<Vector3>();
+            void Add(Vector3 p)
+            {
+                if (!Ground(new Vector3(p.x, 40f, p.z), 60f, out RaycastHit hit)) throw new Exception("no road at " + p);
+                points.Add(new Vector3(p.x, hit.point.y, p.z));
+            }
+            for (int c = 0; c < 4; c++)
+            {
+                Vector3 from = corners[c], to = corners[(c + 1) % 4], next = corners[(c + 2) % 4];
+                Vector3 along = (to - from).normalized, after = (next - to).normalized;
+                float straight = Vector3.Distance(from, to) - 2f * radius;
+                for (float d = 0f; d < straight; d += 4f) Add(from + along * (radius + d));
+                // A quarter circle from this side onto the next one.
+                Vector3 centre = to - along * radius + after * radius;
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k / 8f * Mathf.PI * 0.5f;
+                    Add(centre - after * (radius * Mathf.Cos(a)) + along * (radius * Mathf.Sin(a)));
+                }
+            }
+            points.Add(points[0]);
+            return new Line(points);
+        }
+
+        IEnumerator Autopilot(string name, Line line, float halfWidth)
+        {
 
             // Speed for each 4 m: cornering at 7 m/s2, then braking zones at 7 m/s2 before the slow parts.
             const float ds = 4f, lateral = 7f, decel = 7f, top = 62f;
@@ -513,7 +565,7 @@ namespace Redline.World
             bool complete = stuck.Length == 0;
             Result($"Autopilot {name}: completes", "yes", complete ? $"yes, {F(travelled, 0)} m in {F(time)} s" : stuck, complete);
             Result($"Autopilot {name}: stays on road", "no wheel off, no hits", $"max offset {F(maxOffset, 2)} of {F(halfWidth)} m, off-road {F(offSteps * Time.fixedDeltaTime, 2)} s {offAt}, hits {bumps} {(bumps > 0 ? collisions.Last : "")}", offSteps == 0f && bumps == 0);
-            if (line.Closed)
+            if (name == "Crown Loop")
                 Result("Crown Loop lap time / top speed on highway", "recorded", $"{F(time)} s, {F(highway)} km/h (overall {F(topSpeed)})", complete);
         }
 
@@ -545,6 +597,183 @@ namespace Redline.World
             Result("Fall recovery", "back on road, aligned, stopped", $"{good}/{spots.Length}", good == spots.Length);
         }
 
+        // ---------------------------------------------------------------- dressing
+
+        static Transform DressingRoot()
+        {
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == "Dressing") return root.transform;
+            throw new Exception("no Dressing root; run REDLINE/Dress Crown Coast");
+        }
+
+        static Terrain WorldTerrain()
+        {
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                Terrain terrain = root.GetComponentInChildren<Terrain>();
+                if (terrain != null) return terrain;
+            }
+            throw new Exception("no terrain");
+        }
+
+        IEnumerator Counts()
+        {
+            var placement = WorldPlacement.Parse(File.ReadAllText(WorldPlacement.JsonPath));
+            Transform dressing = DressingRoot();
+            int objects = 0;
+            foreach (Transform cell in dressing.Find("Objects")) objects += cell.childCount;
+            int trees = WorldTerrain().terrainData.treeInstanceCount;
+            int slabs = dressing.Find("Slabs").childCount;
+            Result("Items placed", placement.Count.ToString(), $"{objects + trees} ({trees} terrain trees + {objects} objects)", objects + trees == placement.Count && placement.Count == 14012);
+            Result("Paving slabs", placement.slabs.Length.ToString(), slabs.ToString(), slabs == placement.slabs.Length && slabs == 12);
+
+            var distinct = new List<Vector2>();
+            foreach (WorldLayout.Junction j in layout.junctions)
+                if (!distinct.Exists(p => Vector2.Distance(p, new Vector2(j.x, j.z)) < 2f)) distinct.Add(new Vector2(j.x, j.z));
+            Result("Junctions in data", ExpectedJunctions.ToString(), distinct.Count.ToString(), distinct.Count == ExpectedJunctions);
+            yield return null;
+        }
+
+        /// <summary>Nothing from the dressing may reach over asphalt or shoulder.</summary>
+        IEnumerator ClearOfRoads()
+        {
+            Transform dressing = DressingRoot();
+            var found = new Collider[32];
+            var bad = new HashSet<string>();
+            for (int r = 0; r < layout.roads.Length; r++)
+            {
+                var line = new Line(layout, r);
+                float half = layout.roads[r].HalfWidth + Shoulder - 0.05f;
+                for (float d = 0f; d < line.Length; d += 1f)
+                {
+                    int count = Physics.OverlapBoxNonAlloc(line.At(d) + Vector3.up * 1.6f, new Vector3(half, 1.5f, 0.6f), found,
+                                                           Quaternion.LookRotation(line.Direction(d)), ~0, QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < count; i++)
+                        // Terrain here would be a tree trunk or ground standing over the road.
+                        if (found[i].transform.IsChildOf(dressing) || found[i] is TerrainCollider)
+                            bad.Add($"{found[i].name} on {layout.roads[r].name} at {line.At(d).ToString("F0")}");
+                }
+                yield return null;
+            }
+            int shown = 0;
+            foreach (string b in bad) if (shown++ < 10) Log("  " + b);
+            Result("Dressing colliders over road or shoulder", "0", bad.Count.ToString(), bad.Count == 0);
+
+            // Trunks again from the tree data, in case the query above does not see terrain tree colliders.
+            Terrain terrain = WorldTerrain();
+            TerrainData data = terrain.terrainData;
+            int trunks = 0, over = 0;
+            foreach (TreeInstance tree in data.treeInstances)
+            {
+                if (!data.treePrototypes[tree.prototypeIndex].prefab.TryGetComponent(out CapsuleCollider capsule)) continue;
+                trunks++;
+                Vector3 p = Vector3.Scale(tree.position, data.size) + terrain.transform.position;
+                float radius = (capsule.radius + new Vector2(capsule.center.x, capsule.center.z).magnitude) * tree.widthScale;
+                foreach (WorldLayout.Road road in layout.roads)
+                {
+                    road.Closest(p, out _, out float distance);
+                    if (distance - radius >= road.HalfWidth + Shoulder) continue;
+                    over++;
+                    Log($"  trunk at {p.ToString("F0")} is {F(distance - radius - road.HalfWidth, 2)} m from {road.name}");
+                    break;
+                }
+            }
+            Result("Tree trunks over road or shoulder", "0", $"{over} of {trunks}", over == 0 && trunks > 0);
+        }
+
+        // ---------------------------------------------------------------- crashes
+
+        /// <summary>
+        /// A straight, level run of the given length ending on the target: nothing else in the way, checked with a
+        /// car-sized box. Returns the distance from the start to the target's surface.
+        /// </summary>
+        bool ClearRun(Vector3 aim, Vector3 from, float length, Predicate<RaycastHit> isTarget, out Vector3 start, out Vector3 direction, out float reach)
+        {
+            start = default;
+            direction = -from;
+            reach = 0f;
+            float low = float.MaxValue, high = float.MinValue;
+            for (float s = 4f; s <= length; s += 2f)
+            {
+                Vector3 q = aim + from * s;
+                if (!Ground(q + Vector3.up * 3f, 8f, out RaycastHit ground) || ground.point.y < 2f) return false;
+                low = Mathf.Min(low, ground.point.y);
+                high = Mathf.Max(high, ground.point.y);
+            }
+            if (high - low > 0.15f) return false;
+            start = new Vector3(aim.x + from.x * length, high, aim.z + from.z * length);
+            // The whole car must have room where it starts, tail included.
+            if (Physics.CheckBox(start + Vector3.up * 0.9f, new Vector3(1.4f, 0.5f, 3.2f), Quaternion.LookRotation(direction),
+                                 ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (!Physics.BoxCast(start + Vector3.up * 0.8f, new Vector3(1f, 0.35f, 0.1f), direction, out RaycastHit hit,
+                                 Quaternion.LookRotation(direction), length, ~0, QueryTriggerInteraction.Ignore)) return false;
+            reach = hit.distance;
+            return isTarget(hit) && reach > length - 12f;
+        }
+
+        IEnumerator Crash(string what, Vector3 start, Vector3 direction, float reach, float speed)
+        {
+            Put(start, direction);
+            yield return Wait(0.5f);
+            Vector3 origin = car.Body.position;
+            car.Body.linearVelocity = direction * speed;
+            int before = collisions.Count;
+            float furthest = 0f, impactSpeed = 0f;
+            for (float end = Time.time + 4f; Time.time < end;)
+            {
+                Drive(0f);
+                yield return step;
+                if (collisions.Count == before) impactSpeed = car.Speed;
+                furthest = Mathf.Max(furthest, Vector3.Dot(car.Body.position - origin, direction));
+            }
+            // The box was cast from the pivot, so reach is where the pivot would be with no nose in front of it.
+            // A real hit: it got to the target still carrying most of its speed, and stayed on this side of it.
+            bool ok = collisions.Count > before && impactSpeed > speed * 0.7f && furthest > reach - 5f && furthest < reach && car.Speed < 3f;
+            Result($"{what} at {F(speed * 3.6f, 0)} km/h", "hit, stop, no pass-through",
+                   $"hit at {F(impactSpeed * 3.6f, 0)} km/h, car centre stopped {F(reach - furthest, 2)} m short of the surface, {F(car.Speed * 3.6f)} km/h after 4 s", ok);
+        }
+
+        IEnumerator CrashBuilding()
+        {
+            foreach (Transform cell in DressingRoot().Find("Objects"))
+                foreach (Transform building in cell)
+                {
+                    if (!(building.name.StartsWith("Warehouse") || building.name.StartsWith("Apartment") || building.name.StartsWith("Office"))) continue;
+                    foreach (Vector3 side in new[] { -building.forward, building.forward, building.right, -building.right })
+                    {
+                        if (!ClearRun(building.position, side, 45f, h => h.collider.transform == building, out Vector3 start, out Vector3 direction, out float reach)) continue;
+                        Log($"  {building.name} at {building.position.ToString("F0")}");
+                        yield return Crash("Building", start, direction, reach, 20f);
+                        yield return Crash("Building", start, direction, reach, 45f);
+                        yield break;
+                    }
+                }
+            throw new Exception("no building with a clear level run");
+        }
+
+        IEnumerator CrashTree()
+        {
+            Terrain terrain = WorldTerrain();
+            TerrainData data = terrain.terrainData;
+            foreach (TreeInstance tree in data.treeInstances)
+            {
+                if (!data.treePrototypes[tree.prototypeIndex].prefab.TryGetComponent(out CapsuleCollider capsule)) continue;
+                Vector3 p = Vector3.Scale(tree.position, data.size) + terrain.transform.position;
+                Vector3 trunk = p + Quaternion.Euler(0f, tree.rotation * Mathf.Rad2Deg, 0f) * new Vector3(capsule.center.x, 0f, capsule.center.z) * tree.widthScale;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 from = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
+                    if (!ClearRun(trunk, from, 30f, h => WorldLayout.Flat(h.point, trunk) < 1.5f, out Vector3 start, out Vector3 direction, out float reach)) continue;
+                    if (reach < 28f) continue;
+                    Log($"  {data.treePrototypes[tree.prototypeIndex].prefab.name} at {p.ToString("F0")}");
+                    yield return Crash("Tree trunk", start, direction, reach, 20f);
+                    yield return Crash("Tree trunk", start, direction, reach, 45f);
+                    yield break;
+                }
+            }
+            throw new Exception("no tree with a clear level run");
+        }
+
         // ---------------------------------------------------------------- frame rate
 
         IEnumerator FrameRate()
@@ -564,24 +793,39 @@ namespace Redline.World
                 Vector3 summit = line.P[0];
                 foreach (Vector3 p in line.P) if (p.y > summit.y) summit = p;
 
-                var spots = new (string name, int road, Vector3 near)[]
+                // Each spot is on a road; the car faces whichever way looks toward the given point.
+                var spots = new (string name, int road, Vector3 near, Vector3 toward)[]
                 {
-                    ("city", Find("City Street 430"), new Vector3(1150f, 8f, 430f)),
-                    ("highway", loop, new Vector3(2150f, 14f, 850f)),
-                    ("bridge", loop, new Vector3(2150f, 13f, 1260f)),
-                    ("mountain top", loop, summit),
+                    ("city centre", Find("City Street 430"), new Vector3(1220f, 8f, 430f), new Vector3(1600f, 8f, 430f)),
+                    ("waterfront", loop, new Vector3(1200f, 8f, 220f), new Vector3(1600f, 8f, 214f)),
+                    ("highway", loop, new Vector3(2150f, 14f, 850f), new Vector3(2150f, 14f, 1100f)),
+                    ("bridge", loop, new Vector3(2150f, 13f, 1260f), new Vector3(2150f, 13f, 1600f)),
+                    ("port", loop, new Vector3(720f, 9f, 225f), new Vector3(450f, 9f, 165f)),
+                    ("mountain top", loop, summit, new Vector3(1300f, 0f, 500f)),
                 };
+                using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+                using var triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
                 foreach (var spot in spots)
                 {
                     var at = new Line(layout, spot.road);
                     float d = at.NearestAnywhere(spot.near);
-                    Put(at.At(d), at.Direction(d));
+                    Vector3 forward = at.Direction(d);
+                    if (Vector3.Dot(forward, spot.toward - at.At(d)) < 0f) forward = -forward;
+                    Put(at.At(d), forward);
                     for (int i = 0; i < 90; i++) yield return null;
 
                     int frames = 0;
+                    long drawCalls = 0, tris = 0;
                     float t0 = Time.realtimeSinceStartup;
                     bool focused = true;
-                    while (Time.realtimeSinceStartup - t0 < 4f) { yield return null; frames++; focused &= Application.isFocused; }
+                    while (Time.realtimeSinceStartup - t0 < 4f)
+                    {
+                        yield return null;
+                        frames++;
+                        focused &= Application.isFocused;
+                        drawCalls = Math.Max(drawCalls, draws.LastValue);
+                        tris = Math.Max(tris, triangles.LastValue);
+                    }
                     float measured = frames / (Time.realtimeSinceStartup - t0);
 
                     // Cost of one 1080p render on its own, waiting for the GPU. Independent of editor throttling.
@@ -597,9 +841,10 @@ namespace Redline.World
                     }
                     float ms = (float)watch.Elapsed.TotalMilliseconds / renders;
 
-                    if (focused) Result($"Frame rate, {spot.name}, 1920x1080", ">= 60 fps (Editor)", $"{F(measured)} fps; render alone {F(ms, 2)} ms", measured >= 60f);
-                    else rows.Add($"Frame rate, {spot.name}, 1920x1080 | >= 60 fps | NOT TESTED (Editor not focused); render alone {F(ms, 2)} ms | -");
-                    Log($"  {spot.name}: {F(measured)} fps, focused {focused}, render {F(ms, 2)} ms");
+                    string cost = $"{drawCalls} draw calls, {tris / 1000} k triangles, render alone {F(ms, 2)} ms";
+                    if (focused) Result($"Frame rate, {spot.name}, 1920x1080", ">= 90 fps (Editor)", $"{F(measured)} fps; {cost}", measured >= TargetFps);
+                    else rows.Add($"Frame rate, {spot.name}, 1920x1080 | >= 90 fps | NOT TESTED (Editor not focused); {cost} | -");
+                    Log($"  {spot.name}: {F(measured)} fps, focused {focused}, {cost}");
                 }
             }
             finally

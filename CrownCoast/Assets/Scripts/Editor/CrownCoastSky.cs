@@ -79,9 +79,9 @@ namespace Redline.EditorTools
             RenderSettings.sun = sun;
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.55f, 0.66f, 0.82f);
-            RenderSettings.ambientEquatorColor = new Color(0.55f, 0.52f, 0.47f);
-            RenderSettings.ambientGroundColor = new Color(0.27f, 0.23f, 0.18f);
+            RenderSettings.ambientSkyColor = new Color(0.66f, 0.77f, 0.94f);
+            RenderSettings.ambientEquatorColor = new Color(0.70f, 0.66f, 0.60f);
+            RenderSettings.ambientGroundColor = new Color(0.40f, 0.35f, 0.28f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.85f);
