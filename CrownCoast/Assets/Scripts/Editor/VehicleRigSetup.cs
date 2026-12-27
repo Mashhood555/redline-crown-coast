@@ -26,6 +26,9 @@ namespace Redline.EditorTools
         const string RearLightMaterialPath = "Assets/Materials/Vehicles/Aventador/RL_Light_Rear.mat";
         const string BlurProfilePath = "Assets/Settings/SpeedBlurProfile.asset";
 
+        const string AudioFolder = "Assets/Audio/Vehicles";
+        const string AudioConfigPath = ConfigFolder + "/PlayerCarAudioConfig.asset";
+
         static readonly string[] Corners = { "FL", "FR", "RL", "RR" };
 
         [MenuItem("REDLINE/Setup Vehicle Rig")]
@@ -38,6 +41,7 @@ namespace Redline.EditorTools
             }
 
             VehicleConfig config = LoadOrCreateConfig();
+            ConfigureAudioImports();
             SetupPrefab(config);
             SetupScene();
             AssetDatabase.SaveAssets();
@@ -161,6 +165,8 @@ namespace Redline.EditorTools
                 so.FindProperty("material").objectReferenceValue = LoadOrCreateSkidMaterial();
                 so.ApplyModifiedPropertiesWithoutUndo();
 
+                SetupAudio(root, controller, skid);
+
                 controller.ApplyConfig();   // Rigidbody + WheelCollider values from the config
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
@@ -170,6 +176,138 @@ namespace Redline.EditorTools
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        // ------------------------------------------------------------------ audio
+
+        /// <summary>Mono, Decompress On Load. Engine loops PCM, other loops Vorbis, one-shots ADPCM. Never normalised.</summary>
+        static void ConfigureAudioImports()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { AudioFolder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string name = Path.GetFileNameWithoutExtension(path);
+                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+
+                AudioCompressionFormat format = name.StartsWith("engine_") ? AudioCompressionFormat.PCM
+                    : name.EndsWith("_loop") ? AudioCompressionFormat.Vorbis   // ADPCM block padding would click in a loop
+                    : AudioCompressionFormat.ADPCM;
+
+                var so = new SerializedObject(importer);
+                SerializedProperty normalize = so.FindProperty("m_Normalize");
+                AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+                if (importer.forceToMono && !normalize.boolValue && !importer.loadInBackground
+                    && settings.loadType == AudioClipLoadType.DecompressOnLoad && settings.compressionFormat == format
+                    && settings.preloadAudioData) continue;
+
+                so.FindProperty("m_ForceToMono").boolValue = true;
+                normalize.boolValue = false;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                importer.loadInBackground = false;
+                settings.loadType = AudioClipLoadType.DecompressOnLoad;
+                settings.compressionFormat = format;
+                settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                settings.quality = 0.85f;
+                settings.preloadAudioData = true;
+                importer.defaultSampleSettings = settings;
+                importer.SaveAndReimport();
+            }
+        }
+
+        static void SetupAudio(GameObject root, VehicleController controller, SkidmarkRenderer skid)
+        {
+            var config = AssetDatabase.LoadAssetAtPath<VehicleAudioConfig>(AudioConfigPath);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<VehicleAudioConfig>();
+                AssetDatabase.CreateAsset(config, AudioConfigPath);
+            }
+
+            Transform holder = root.transform.Find("Audio");
+            if (holder == null)
+            {
+                holder = new GameObject("Audio").transform;
+                holder.SetParent(root.transform, false);
+            }
+            var exhaust = new Vector3(0f, 0.6f, -1.4f);   // mid-rear engine
+            var tyres = new Vector3(0f, 0.3f, -1.1f);
+            var muffle = new System.Collections.Generic.List<AudioLowPassFilter>();
+
+            // One object per filtered source: an AudioLowPassFilter only works reliably next to a single source.
+            AudioSource Source(string name, string clip, Vector3 position, bool positional, bool loop, bool filtered)
+            {
+                Transform t = holder.Find(name);
+                if (t == null)
+                {
+                    t = new GameObject(name).transform;
+                    t.SetParent(holder, false);
+                }
+                t.localPosition = position;
+
+                var source = GetOrAdd<AudioSource>(t.gameObject);
+                source.clip = LoadClip(clip);
+                source.playOnAwake = false;
+                source.loop = loop;
+                source.volume = 0f;
+                source.priority = loop ? 0 : 64;
+                source.dopplerLevel = 0f;
+                source.spatialBlend = positional ? 1f : 0f;
+                source.spread = 60f;
+                source.minDistance = 15f;   // no distance fall-off from either camera
+                source.maxDistance = 200f;
+                source.reverbZoneMix = 0f;
+
+                if (filtered)
+                {
+                    var filter = GetOrAdd<AudioLowPassFilter>(t.gameObject);
+                    filter.cutoffFrequency = 22000f;
+                    filter.enabled = false;
+                    muffle.Add(filter);
+                }
+                return source;
+            }
+
+            int layers = config.layerRpms.Length;
+            var on = new Object[layers];
+            var off = new Object[layers];
+            for (int i = 0; i < layers; i++)
+            {
+                int rpm = Mathf.RoundToInt(config.layerRpms[i]);
+                on[i] = Source($"EngineOn_{rpm}", $"engine_on_{rpm}", exhaust, true, true, true);
+                off[i] = Source($"EngineOff_{rpm}", $"engine_off_{rpm}", exhaust, true, true, true);
+            }
+            var pops = new Object[4];
+            for (int i = 0; i < pops.Length; i++) pops[i] = Source($"Pop_{i + 1}", "exhaust_pop_1", exhaust, true, false, true);
+
+            var audio = GetOrAdd<VehicleAudio>(root);
+            var so = new SerializedObject(audio);
+            so.FindProperty("config").objectReferenceValue = config;
+            so.FindProperty("vehicle").objectReferenceValue = controller;
+            so.FindProperty("skidmarks").objectReferenceValue = skid;
+            so.FindProperty("squeal").objectReferenceValue = Source("TyreSqueal", "tyre_squeal_loop", tyres, true, true, false);
+            so.FindProperty("wind").objectReferenceValue = Source("Wind", "wind_loop", Vector3.zero, false, true, false);
+            so.FindProperty("road").objectReferenceValue = Source("Road", "road_loop", Vector3.zero, false, true, false);
+            so.FindProperty("grass").objectReferenceValue = Source("Grass", "grass_loop", Vector3.zero, false, true, false);
+            so.FindProperty("shift").objectReferenceValue = Source("GearShift", "gear_shift", exhaust, true, false, true);
+            SetArray(so.FindProperty("engineOn"), on);
+            SetArray(so.FindProperty("engineOff"), off);
+            SetArray(so.FindProperty("popSources"), pops);
+            SetArray(so.FindProperty("popClips"), new Object[] { LoadClip("exhaust_pop_1"), LoadClip("exhaust_pop_2"), LoadClip("exhaust_pop_3") });
+            SetArray(so.FindProperty("muffle"), muffle.ToArray());
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static AudioClip LoadClip(string name)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioFolder}/{name}.wav");
+            if (clip == null) Debug.LogError($"[VehicleRigSetup] Missing audio clip {AudioFolder}/{name}.wav");
+            return clip;
+        }
+
+        static void SetArray(SerializedProperty array, Object[] values)
+        {
+            array.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         }
 
         // ------------------------------------------------------------------ scene
@@ -230,6 +368,11 @@ namespace Redline.EditorTools
             so.FindProperty("cockpitAnchor").objectReferenceValue = carObj.transform.Find("Model/CockpitCam");
             so.FindProperty("speedBlurVolume").objectReferenceValue = SetupBlurVolume(cameras);
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // The camera is a scene object, so this reference lives on the scene instance of the car.
+            var audioSo = new SerializedObject(carObj.GetComponent<VehicleAudio>());
+            audioSo.FindProperty("vehicleCamera").objectReferenceValue = vc;
+            audioSo.ApplyModifiedPropertiesWithoutUndo();
 
             var data = GetOrAdd<UniversalAdditionalCameraData>(camT.gameObject);
             data.renderPostProcessing = true;

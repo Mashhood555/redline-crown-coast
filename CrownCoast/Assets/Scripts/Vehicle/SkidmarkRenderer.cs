@@ -24,6 +24,7 @@ namespace Redline.Vehicle
         }
 
         readonly Trail[] trails = new Trail[4];
+        readonly float[] intensities = new float[4];
         Vector3[] vertices;
         Color32[] colors;
         Mesh mesh;
@@ -33,6 +34,8 @@ namespace Redline.Vehicle
 
         /// <summary>Total sections written since the car was created (keeps counting after the ring wraps).</summary>
         public int SectionsWritten { get; private set; }
+        /// <summary>How hard this wheel (FL, FR, RL, RR) is skidding, 0..1. Also drives the tyre squeal.</summary>
+        public float WheelIntensity(int wheel) => intensities[wheel];
 
         void Awake()
         {
@@ -74,9 +77,9 @@ namespace Redline.Vehicle
             for (int i = 0; i < 4; i++)
             {
                 WheelCollider wheel = wheels[i];
-                if (!wheel.enabled || !wheel.GetGroundHit(out WheelHit hit)) { trails[i].active = false; continue; }
+                if (!wheel.enabled || !wheel.GetGroundHit(out WheelHit hit)) { intensities[i] = 0f; trails[i].active = false; continue; }
 
-                float intensity = Intensity(cfg, wheel, hit);
+                float intensity = intensities[i] = Intensity(cfg, wheel, hit);
                 if (intensity <= 0f) { trails[i].active = false; continue; }
 
                 Vector3 point = hit.point + hit.normal * cfg.skidLift;

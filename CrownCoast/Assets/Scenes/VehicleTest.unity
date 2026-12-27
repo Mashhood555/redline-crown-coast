@@ -13823,6 +13823,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1832979924566245796, guid: cc1703f79a8ea457cbba8ff21b689bc4, type: 3}
+      propertyPath: vehicleCamera
+      value: 
+      objectReference: {fileID: 852869569}
     - target: {fileID: 5925795082241435228, guid: cc1703f79a8ea457cbba8ff21b689bc4, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

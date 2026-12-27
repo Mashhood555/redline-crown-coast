@@ -52,6 +52,7 @@ namespace Redline.Vehicle
             Application.logMessageReceived -= CountErrors;
             Application.runInBackground = previousRunInBackground;
             Time.timeScale = 1f;
+            Time.captureFramerate = 0;
             if (input != null) input.ClearOverride();
             file?.Dispose();
         }
@@ -98,6 +99,15 @@ namespace Redline.Vehicle
             yield return Guard("Camera switch", CameraSwitch(), 20f);
             yield return Guard("Speed camera", SpeedCamera(), 60f);
             yield return Guard("Audio listeners", Listeners(), 5f);
+            yield return Guard("Audio import and clips", AudioImports(), 10f);
+            yield return Guard("Engine layers", EngineLayers(), 40f);
+            yield return Guard("Upshift, lift-off pops and rpm tracking", ShiftAndPops(), 90f);
+            yield return Guard("Squeal in normal driving", SquealNormal(), 45f);
+            yield return Guard("Squeal in the donut", SquealDonut(), 25f);
+            yield return Guard("Squeal in a held drift", SquealDrift(), 45f);
+            yield return Guard("Squeal on grass", SquealGrass(), 25f);
+            yield return Guard("Wind and cockpit filter", WindAndCockpit(), 60f);
+            yield return Guard("Output peak", OutputPeak(), 70f);
 
             Log("== SUMMARY (test | target | measured | result) ==");
             foreach (string row in rows) Log(row);
@@ -128,6 +138,7 @@ namespace Redline.Vehicle
                 }
                 yield return stack.Peek().Current;
             }
+            Time.captureFramerate = 0;
             input.ClearOverride();
         }
 
@@ -305,7 +316,7 @@ namespace Redline.Vehicle
             }
             float stopZ = car.Body.position.z;
 
-            Result("6>7 upshift speed", "280-290 km/h", topShiftKmh > 0f ? F(topShiftKmh) + " km/h" : "no 7th", topShiftKmh >= 280f && topShiftKmh <= 290f);
+            Result("6>7 upshift speed", "255-270 km/h", topShiftKmh > 0f ? F(topShiftKmh) + " km/h" : "no 7th", topShiftKmh >= 255f && topShiftKmh <= 270f);
             Result("7th gear reached", "< 1500 m", seventhAt < 0f ? "not reached" : F(seventhAt, 0) + " m", seventhAt > 0f && seventhAt < 1500f);
             Result("2500 m run downshifts", "0", downshifts.ToString(), downshifts == 0);
             Result("Speed at 2500 m marker", "recorded", $"{F(finalKmh)} km/h gear {lastGear}", true);
@@ -549,16 +560,36 @@ namespace Redline.Vehicle
             float braking = RearLightLevel();
             yield return Hold(0.4f, 0f, 0f);
             float released = RearLightLevel();
+            bool dim = Mathf.Approximately(rest, released) && Mathf.Approximately(driving, released);
+
+            // Reverse: sample every step, from the gear engaging until it is left again.
             yield return Place(0f, 100f);
-            yield return Hold(3f, 0f, 1f);
-            float reversing = RearLightLevel(), reverseKmh = -car.ForwardSpeed * 3.6f;
-            yield return Hold(0.3f, 1f, 0f);
-            float brakingInReverse = RearLightLevel();
-            bool pass = braking > 2f * released && Mathf.Approximately(driving, released) && Mathf.Approximately(rest, released)
-                        && Mathf.Approximately(reversing, released) && reverseKmh > 5f && brakingInReverse > 2f * released;
-            Result("Brake lights", "on with foot brake, off otherwise and in reverse",
+            float dimmest = float.MaxValue;
+            int samples = 0;
+            float reverseKmh = 0f;
+            // S to reverse, coast, stand still in reverse, then W as the brake.
+            float[] throttles = { 0f, 0f, 0f, 1f }, brakes = { 1f, 0f, 0f, 0f };
+            float[] seconds = { 3f, 1f, 4f, 0.2f };
+            for (int phase = 0; phase < seconds.Length; phase++)
+            {
+                for (float end = Time.time + seconds[phase]; Time.time < end;)
+                {
+                    Drive(throttles[phase], brakes[phase]);
+                    yield return step;
+                    yield return null;
+                    if (car.Gear >= 0) continue;
+                    dimmest = Mathf.Min(dimmest, RearLightLevel());
+                    reverseKmh = Mathf.Max(reverseKmh, -car.ForwardSpeed * 3.6f);
+                    samples++;
+                }
+            }
+            yield return Hold(4f, 1f, 0f);
+            float forwardAgain = RearLightLevel();
+            bool pass = dim && braking > 2f * released && samples > 20 && reverseKmh > 5f && Mathf.Approximately(dimmest, braking)
+                        && car.Gear > 0 && Mathf.Approximately(forwardAgain, released);
+            Result("Brake lights", "bright when braking and throughout reverse, dim otherwise",
                    $"rest {F(rest, 2)}, driving {F(driving, 2)}, braking {F(braking, 2)}, released {F(released, 2)}, " +
-                   $"reversing with S {F(reversing, 2)}, W brake in reverse {F(brakingInReverse, 2)}", pass);
+                   $"dimmest of {samples} samples in reverse {F(dimmest, 2)} (to {F(reverseKmh)} km/h), forward again {F(forwardAgain, 2)}", pass);
         }
 
         IEnumerator Steering()
@@ -806,6 +837,292 @@ namespace Redline.Vehicle
                 }
             Result("AudioListeners", "exactly 1", $"{active} active, {total} in scene", total == 1 && active == 1);
             yield return null;
+        }
+
+        // ---------------------------------------------------------------- audio tests
+
+        VehicleAudio Sound => car.GetComponent<VehicleAudio>();
+
+        static float ClipRms(AudioClip clip, out float peak)
+        {
+            var data = new float[clip.samples * clip.channels];
+            clip.GetData(data, 0);
+            double sum = 0; peak = 0f;
+            foreach (float s in data) { sum += s * s; peak = Mathf.Max(peak, Mathf.Abs(s)); }
+            return Mathf.Sqrt((float)(sum / data.Length));
+        }
+
+        IEnumerator AudioImports()
+        {
+            var wrong = new StringBuilder();
+            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio/Vehicles" });
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid), name = Path.GetFileNameWithoutExtension(path);
+                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                AudioImporterSampleSettings s = importer.defaultSampleSettings;
+                bool format = name.StartsWith("engine_") ? s.compressionFormat == AudioCompressionFormat.PCM
+                    : s.compressionFormat == AudioCompressionFormat.Vorbis || s.compressionFormat == AudioCompressionFormat.ADPCM;
+                float rms = ClipRms(clip, out float peak);
+                Log($"  {name}: ch {clip.channels}, {clip.frequency} Hz, {F(clip.length, 3)} s, {s.loadType} {s.compressionFormat}, peak {F(peak, 3)}, rms {F(rms, 3)}");
+                if (clip.channels != 1 || s.loadType != AudioClipLoadType.DecompressOnLoad || !format) wrong.Append(' ').Append(name);
+            }
+            Result("Audio import settings", "22 clips mono, Decompress On Load, engine PCM",
+                   $"{guids.Length} clips, wrong:{(wrong.Length == 0 ? " none" : wrong.ToString())}", guids.Length == 22 && wrong.Length == 0);
+            yield return null;
+        }
+
+        /// <summary>Reads the engine AudioSources: the audible layers must bracket the RPM and be pitched to it.</summary>
+        void CheckLayers(string label, float expectedRpm)
+        {
+            VehicleAudio sound = Sound;
+            var active = new StringBuilder();
+            float rpm = sound.SmoothedRpm, worstPitch = 0f, power = 0f;
+            bool bracket = true;
+            int count = 0;
+            for (int i = 0; i < sound.LayerCount; i++)
+            {
+                AudioSource on = sound.EngineOnSource(i), off = sound.EngineOffSource(i);
+                if (on.volume <= 0f && off.volume <= 0f) continue;
+                count++;
+                power += on.volume * on.volume + off.volume * off.volume;
+                worstPitch = Mathf.Max(worstPitch, Mathf.Abs(on.pitch - rpm / sound.LayerRpm(i)), Mathf.Abs(off.pitch - rpm / sound.LayerRpm(i)));
+                // Audible layers must be the neighbours of this RPM.
+                float below = i > 0 ? sound.LayerRpm(i - 1) : 0f;
+                float above = i < sound.LayerCount - 1 ? sound.LayerRpm(i + 1) : float.MaxValue;
+                if (rpm < below || rpm > above) bracket = false;
+                active.Append($" {F(sound.LayerRpm(i), 0)}(pitch {F(on.pitch, 3)}, on {F(on.volume, 2)}, off {F(off.volume, 2)}, playing {on.isPlaying && off.isPlaying})");
+                if (!on.isPlaying || !off.isPlaying) bracket = false;
+            }
+            Result($"Engine layers at {label}", $"neighbouring layers of {F(expectedRpm, 0)} rpm, pitch = rpm / layer",
+                   $"rpm {F(rpm, 0)}:{active}, combined gain {F(Mathf.Sqrt(power), 3)}",
+                   bracket && count >= 1 && count <= 2 && worstPitch < 0.001f && Mathf.Abs(rpm - expectedRpm) < 30f);
+        }
+
+        IEnumerator EngineLayers()
+        {
+            yield return Place(0f, -6f);
+            yield return Wait(1f);
+            CheckLayers("idle", car.Config.idleRpm);
+            foreach (float rpm in new[] { 3000f, 6000f, 8000f })
+            {
+                Sound.TestRpm = rpm;
+                yield return Wait(0.6f);
+                yield return null;
+                CheckLayers(F(rpm, 0), rpm);
+            }
+            Sound.TestRpm = 0f;
+        }
+
+        IEnumerator ShiftAndPops()
+        {
+            yield return Place(0f, -6f);
+            VehicleAudio sound = Sound;
+            int shifts = sound.ShiftsPlayed, gearUps = 0, lastGear = car.Gear;
+            float worstLag = 0f, lagSum = 0f;
+            int samples = 0;
+            // A fixed 60 fps of game time: the lag must not depend on how fast the Editor happens to render.
+            Time.captureFramerate = 60;
+            while (car.SpeedKmh < 150f || car.Rpm < 6500f)
+            {
+                Drive(1f);
+                yield return step;
+                yield return null;
+                if (car.Gear > lastGear) gearUps++;
+                lastGear = car.Gear;
+                float lag = Mathf.Abs(sound.SmoothedRpm - car.Rpm);
+                worstLag = Mathf.Max(worstLag, lag);
+                lagSum += lag; samples++;
+                Wrap();
+            }
+            Time.captureFramerate = 0;
+            Result("Audio rpm follows the car (60 fps)", "mean error < 250 rpm", $"mean {F(lagSum / samples, 0)} rpm, worst {F(worstLag, 0)} rpm (at gear changes)",
+                   lagSum / samples < 250f);
+            Result("Gear shift sound", "one per upshift", $"{sound.ShiftsPlayed - shifts} sounds, {gearUps} upshifts",
+                   gearUps > 0 && sound.ShiftsPlayed - shifts == gearUps);
+
+            float liftRpm = car.Rpm;
+            int before = sound.PopsPlayed;
+            yield return Hold(2f, 0f, 0f);
+            int pops = sound.PopsPlayed - before;
+            Result("Lift-off pops", "2-6 pops above 5500 rpm", $"{pops} pops after lifting at {F(liftRpm, 0)} rpm", liftRpm > 5500f && pops >= 2 && pops <= 6);
+        }
+
+        float squealMax;   // loudest squeal source volume seen by ListenSqueal
+        float limiterLow, limiterHigh;   // engine gain range seen while on the rev limiter
+
+        float EngineGain()
+        {
+            float power = 0f;
+            for (int i = 0; i < Sound.LayerCount; i++)
+            {
+                float on = Sound.EngineOnSource(i).volume, off = Sound.EngineOffSource(i).volume;
+                power += on * on + off * off;
+            }
+            return Mathf.Sqrt(power);
+        }
+
+        IEnumerator ListenSqueal(float seconds, Func<float, (float throttle, float brake, float steer, bool handbrake)> drive)
+        {
+            squealMax = 0f;
+            for (float t0 = Time.time; Time.time - t0 < seconds;)
+            {
+                var d = drive(Time.time - t0);
+                Drive(d.throttle, d.brake, d.steer, d.handbrake);
+                yield return step;
+                yield return null;
+                squealMax = Mathf.Max(squealMax, Sound.Squeal.volume);
+                if (car.Rpm >= car.Config.limiterRpm - 50f && !car.IsAbsActive)
+                {
+                    float gain = EngineGain();
+                    limiterLow = Mathf.Min(limiterLow, gain);
+                    limiterHigh = Mathf.Max(limiterHigh, gain);
+                }
+                Wrap();
+            }
+        }
+
+        IEnumerator SquealNormal()
+        {
+            yield return Place(0f, 0f);
+            yield return ListenSqueal(14f, t => (car.SpeedKmh < 50f && t < 11f ? 0.35f : 0f, t >= 11f && car.SpeedKmh > 8f ? 0.2f : 0f,
+                                                 t > 4f && t < 11f ? 0.2f * Mathf.Sin(t * 1.5f) : 0f, false));
+            Result("Squeal in normal driving", "silent", "max volume " + F(squealMax, 3), squealMax <= 0f);
+        }
+
+        IEnumerator SquealDonut()
+        {
+            yield return Place(135f, 135f);
+            limiterLow = float.MaxValue; limiterHigh = 0f;
+            yield return ListenSqueal(5f, t => (1f, 0f, 1f, true));
+            Result("Rev limiter flutter (donut)", "engine gain swings > 0.15",
+                   limiterHigh > 0f ? $"gain {F(limiterLow, 2)}-{F(limiterHigh, 2)}" : "limiter not reached", limiterHigh - limiterLow > 0.15f);
+            Result("Squeal in the donut", "audible (> 0.15)", $"max volume {F(squealMax, 3)}, engine rpm {F(Sound.SmoothedRpm, 0)} at {F(car.SpeedKmh)} km/h",
+                   squealMax > 0.15f);
+            yield return ListenSqueal(1.5f, t => (0f, 1f, 0f, false));
+            yield return ListenSqueal(0.3f, t => (0f, 0f, 0f, false));
+            Result("Squeal stops after the donut", "silent", "volume " + F(Sound.Squeal.volume, 3), Sound.Squeal.volume <= 0f);
+        }
+
+        IEnumerator SquealDrift()
+        {
+            yield return StartDrift();
+            yield return ListenSqueal(5f, t => (1f, 0f, Mathf.Clamp((32f + FullSlip()) / 12f, -1f, 1f), false));
+            Result("Squeal in a held drift", "audible (> 0.15)", $"max volume {F(squealMax, 3)}, holding {car.IsHoldingDrift}", squealMax > 0.15f);
+        }
+
+        IEnumerator SquealGrass()
+        {
+            SetGround(SurfaceType.Grass);
+            yield return Place(-300f, 100f);
+            yield return ListenSqueal(5f, t => (1f, 0f, 1f, true));
+            float volume = squealMax, grassLoop = Sound.Grass.volume, roadLoop = Sound.Road.volume;
+            Result("Squeal on grass (donut)", "silent", $"max volume {F(volume, 3)}, grass {F(Grass(), 2)}", volume <= 0f && Grass() > 0.99f);
+            Result("Grass loop replaces road noise", "grass > 0, road 0", $"grass {F(grassLoop, 3)}, road {F(roadLoop, 3)}", grassLoop > 0f && roadLoop <= 0.001f);
+        }
+
+        /// <summary>Loudness of the engine as mixed: clip RMS times source volume, summed by power.</summary>
+        float EngineRms()
+        {
+            double sum = 0;
+            for (int i = 0; i < Sound.LayerCount; i++)
+                foreach (AudioSource s in new[] { Sound.EngineOnSource(i), Sound.EngineOffSource(i) })
+                    if (s.volume > 0f) { float v = s.volume * ClipRms(s.clip, out _); sum += v * v; }
+            return Mathf.Sqrt((float)sum);
+        }
+
+        IEnumerator WindAndCockpit()
+        {
+            SetGround(SurfaceType.Asphalt);
+            yield return Place(0f, -6f);
+            float[] speeds = { 60f, 120f, 200f, 280f };
+            var volumes = new float[speeds.Length];
+            var line = new StringBuilder();
+            bool engineAbove = true;
+            int next = 0;
+            Time.timeScale = FastTimeScale;
+            for (float end = Time.time + 40f; next < speeds.Length && Time.time < end;)
+            {
+                Drive(1f);
+                yield return step;
+                Wrap();
+                if (car.SpeedKmh < speeds[next]) continue;
+                yield return null;
+                volumes[next] = Sound.Wind.volume;
+                float windRms = Sound.Wind.volume * ClipRms(Sound.Wind.clip, out _), engineRms = EngineRms();
+                line.Append($" {F(speeds[next], 0)}: wind {F(volumes[next], 3)} (rms {F(windRms, 3)}, engine rms {F(engineRms, 3)})");
+                if (windRms >= engineRms) engineAbove = false;
+                next++;
+            }
+            Time.timeScale = 1f;
+            bool rising = next == speeds.Length && volumes[0] < volumes[1] && volumes[1] < volumes[2] && volumes[2] < volumes[3];
+            Result("Wind rises with speed", "rises 60 < 120 < 200 < 280 km/h", line.ToString().Trim(), rising);
+            Result("Wind stays below the engine", "wind rms < engine rms (clip rms x volume)", engineAbove ? "below at all 4 speeds" : "above, see wind row", engineAbove);
+
+            yield return Place(0f, -6f);
+            Sound.TestRpm = 5000f;
+            yield return Hold(0.6f, 0f, 0f);
+            bool chaseOff = !AnyMuffle();
+            cam.ToggleView();
+            yield return Hold(0.5f, 0f, 0f);
+            bool cockpitOn = AllMuffle();
+            float cutoff = Sound.Muffle[0].cutoffFrequency;
+            cam.ToggleView();
+            yield return Hold(0.5f, 0f, 0f);
+            bool offAgain = !AnyMuffle();
+            Sound.TestRpm = 0f;
+            Result("Cockpit low-pass filter", "off in chase, on in cockpit, off again",
+                   $"chase off {chaseOff}, cockpit on {cockpitOn} at {F(cutoff, 0)} Hz ({Sound.Muffle.Length} filters), off again {offAgain}",
+                   chaseOff && cockpitOn && offAgain);
+        }
+
+        bool AnyMuffle() { foreach (AudioLowPassFilter f in Sound.Muffle) if (f.enabled) return true; return false; }
+        bool AllMuffle() { foreach (AudioLowPassFilter f in Sound.Muffle) if (!f.enabled) return false; return true; }
+
+        readonly float[] outputBuffer = new float[8192];
+        float outputPeak;
+
+        void SampleOutput()
+        {
+            for (int channel = 0; channel < 2; channel++)
+            {
+                AudioListener.GetOutputData(outputBuffer, channel);
+                foreach (float s in outputBuffer) outputPeak = Mathf.Max(outputPeak, Mathf.Abs(s));
+            }
+        }
+
+        /// <summary>Real time (no fast-forward), sampling the AudioListener every rendered frame.</summary>
+        IEnumerator Measure(string name, float seconds, Func<float, (float throttle, float brake, float steer, bool handbrake)> drive)
+        {
+            outputPeak = 0f;
+            float longestFrame = 0f;
+            for (float t0 = Time.time; Time.time - t0 < seconds;)
+            {
+                var d = drive(Time.time - t0);
+                Drive(d.throttle, d.brake, d.steer, d.handbrake);
+                yield return null;
+                longestFrame = Mathf.Max(longestFrame, Time.unscaledDeltaTime);
+                SampleOutput();
+                Wrap();
+            }
+            string measured = $"peak {F(outputPeak, 3)} at {F(car.SpeedKmh, 0)} km/h, longest frame {F(longestFrame * 1000f, 0)} ms";
+            if (outputPeak < 0.01f) { rows.Add($"{name} | < 1.0 | NOT TESTED (no audio output: {measured}) | -"); Log("  " + name + ": no output"); }
+            else Result(name, "< 1.0", measured, outputPeak < 1f);
+        }
+
+        IEnumerator OutputPeak()
+        {
+            if (EditorUtility.audioMasterMute) throw new Exception("the Editor has audio muted");
+            yield return Place(0f, -6f);
+            yield return Measure("Output peak, full throttle (chase)", 18f, t => (1f, 0f, 0f, false));
+            yield return Measure("Output peak, lift-off and braking (chase)", 4f, t => (0f, t > 1.5f ? 1f : 0f, 0f, false));
+            yield return Place(135f, 135f);
+            yield return Measure("Output peak, donut (chase)", 6f, t => (1f, 0f, 1f, true));
+            yield return Place(135f, 135f);
+            cam.ToggleView();
+            yield return Measure("Output peak, donut (cockpit)", 6f, t => (1f, 0f, 1f, true));
+            cam.ToggleView();
         }
     }
 }

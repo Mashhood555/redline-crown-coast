@@ -72,8 +72,12 @@ namespace Redline.Vehicle
         public float BrakeInput => brakeInput;
         /// <summary>True while ABS is holding any wheel back.</summary>
         public bool IsAbsActive => absHolding[FL] || absHolding[FR] || absHolding[RL] || absHolding[RR];
-        /// <summary>Foot brake applied; never true for the handbrake or for S driving in reverse.</summary>
-        public bool BrakeLightOn => brakeInput > 0.05f;
+        /// <summary>Foot brake applied, or reverse gear selected; never true for the handbrake alone.</summary>
+        public bool BrakeLightOn => brakeInput > 0.05f || Gear < 0;
+        /// <summary>Drive pedal as the physics sees it, 0..1 (S while reversing).</summary>
+        public float DriveInput => driveInput;
+        /// <summary>Whether this wheel (FL, FR, RL, RR) touched the ground at the last physics step.</summary>
+        public bool WheelGrounded(int wheel) => grounded[wheel];
         public float TractionCutFactor => tcFactor;
         public float RearGripScale => rearGrip;
         public bool IsDonut => donut;
