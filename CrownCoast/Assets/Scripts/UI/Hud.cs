@@ -28,12 +28,29 @@ namespace Redline.UI
         public WorldMarkers Markers { get; private set; }
         public Canvas Canvas { get; private set; }
 
-        void Start()
+        bool visible = true;
+        /// <summary>Off while a menu is open.</summary>
+        public bool Visible
         {
+            get => visible;
+            set
+            {
+                visible = value;
+                if (Canvas != null) Canvas.enabled = value;
+            }
+        }
+
+        void Start() => Build();
+
+        void Build()
+        {
+            Transform old = transform.Find("HudCanvas");
+            if (old != null) Destroy(old.gameObject);
             var root = new GameObject("HudCanvas", typeof(Canvas), typeof(CanvasScaler));
             root.transform.SetParent(transform, false);
             Canvas = root.GetComponent<Canvas>();
             Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            Canvas.enabled = visible;
             var scaler = root.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -73,12 +90,13 @@ namespace Redline.UI
 
         void LateUpdate()
         {
+            if (Speedometer == null) Build();   // a script reload in Play Mode loses the built HUD
             if (appliedSafe != Screen.safeArea || appliedScreen.x != Screen.width || appliedScreen.y != Screen.height)
                 ApplySafeArea();
             Speedometer.Tick();
             Minimap.Tick(events.Car.transform);
             Panel.Tick(Time.deltaTime);
-            Markers.Tick(view, events.Car.transform.position);
+            Markers.Tick(view, events.Car.transform.position, Panel.Covered);
         }
     }
 }

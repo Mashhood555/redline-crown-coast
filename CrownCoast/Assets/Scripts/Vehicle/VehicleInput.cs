@@ -16,19 +16,22 @@ namespace Redline.Vehicle
         float ovThrottle, ovBrake, ovSteer;
         bool ovHandbrake;
 
-        public float Throttle => Locked ? 0f : overrideActive ? ovThrottle : throttleAction.ReadValue<float>();
-        public float Brake => Locked ? 0f : overrideActive ? ovBrake : brakeAction.ReadValue<float>();
+        public float Throttle => Held ? 0f : overrideActive ? ovThrottle : throttleAction.ReadValue<float>();
+        public float Brake => Held ? 0f : overrideActive ? ovBrake : brakeAction.ReadValue<float>();
         /// <summary>Raw steering, -1 (left) to +1 (right). Smoothing happens in the controller.</summary>
-        public float Steer => Locked ? 0f : overrideActive ? ovSteer : steerAction.ReadValue<float>();
-        public bool Handbrake => Locked || (overrideActive ? ovHandbrake : handbrakeAction.IsPressed());
+        public float Steer => Held ? 0f : overrideActive ? ovSteer : steerAction.ReadValue<float>();
+        public bool Handbrake => Held || (overrideActive ? ovHandbrake : handbrakeAction.IsPressed());
 
-        public bool ResetPressed => resetAction.WasPressedThisFrame();
-        public bool CameraTogglePressed => cameraAction.WasPressedThisFrame();
-        public bool DebugTogglePressed => debugAction.WasPressedThisFrame();
+        public bool ResetPressed => !Blocked && resetAction.WasPressedThisFrame();
+        public bool CameraTogglePressed => !Blocked && cameraAction.WasPressedThisFrame();
+        public bool DebugTogglePressed => !Blocked && debugAction.WasPressedThisFrame();
 
         public bool OverrideActive => overrideActive;
         /// <summary>Holds the car for a race countdown: no throttle, brake or steering, handbrake on.</summary>
         public bool Locked { get; set; }
+        /// <summary>A menu is open: nothing reaches the car and the handbrake holds it.</summary>
+        public bool Blocked { get; set; }
+        bool Held => Locked || Blocked;
 
         /// <summary>Replaces player input until ClearOverride is called (used by tests).</summary>
         public void SetOverride(float throttle, float brake, float steer, bool handbrake)
@@ -42,7 +45,9 @@ namespace Redline.Vehicle
 
         public void ClearOverride() => overrideActive = false;
 
-        void Awake()
+        void Awake() => CreateActions();
+
+        void CreateActions()
         {
             throttleAction = new InputAction("Throttle", InputActionType.Value);
             throttleAction.AddBinding("<Keyboard>/w");
@@ -76,6 +81,7 @@ namespace Redline.Vehicle
 
         void OnEnable()
         {
+            if (throttleAction == null) CreateActions();   // lost in a script reload during Play Mode
             throttleAction.Enable(); brakeAction.Enable(); steerAction.Enable(); handbrakeAction.Enable();
             resetAction.Enable(); cameraAction.Enable(); debugAction.Enable();
         }

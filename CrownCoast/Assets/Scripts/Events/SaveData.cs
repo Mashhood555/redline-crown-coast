@@ -5,6 +5,26 @@ using UnityEngine;
 
 namespace Redline.Events
 {
+    /// <summary>The player's choices, kept in the progress file.</summary>
+    [Serializable]
+    public class GameSettings
+    {
+        public float masterVolume = 1f;
+        public bool motionBlur = true;
+        public bool cameraShake = true;
+        public bool fullScreen = true;
+        public bool mph;
+    }
+
+    /// <summary>How speeds are shown. Records are always stored in km/h.</summary>
+    public static class Units
+    {
+        public static bool Mph;
+        public static string SpeedUnit => Mph ? "mph" : "km/h";
+        public static float Convert(float kmh) => Mph ? kmh * 0.621371f : kmh;
+        public static string Speed(float kmh) => $"{Convert(kmh):F0} {SpeedUnit}";
+    }
+
     /// <summary>Personal bests, stars and medals in a versioned JSON file. A bad file never stops the game.</summary>
     public class SaveData
     {
@@ -25,6 +45,7 @@ namespace Redline.Events
         {
             public int version;
             public List<Record> records = new List<Record>();
+            public GameSettings settings = new GameSettings();
         }
 
         Contents contents = new Contents { version = Version };
@@ -68,6 +89,18 @@ namespace Redline.Events
                 try { File.Copy(Path, Path + ".damaged", true); }
                 catch (Exception copy) { Debug.LogWarning("[Save] no backup: " + copy.Message); }
             }
+        }
+
+        public GameSettings Settings => contents.settings ?? (contents.settings = new GameSettings());
+
+        /// <summary>Writes the file after a setting has changed.</summary>
+        public void Save() => Write();
+
+        /// <summary>Erases every result; the settings stay.</summary>
+        public void ResetProgress()
+        {
+            contents.records.Clear();
+            Write();
         }
 
         public Record Get(string id) => contents.records.Find(r => r.id == id);

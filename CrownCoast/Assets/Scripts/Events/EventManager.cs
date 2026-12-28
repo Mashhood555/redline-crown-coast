@@ -71,22 +71,31 @@ namespace Redline.Events
 
         void Awake()
         {
-            records = new SaveData(SaveData.DefaultPath);
+            EnsureInitialised();
+            foreach (Sprint sprint in sprints) sprint.ShowBeacon(-1);
+        }
+
+        /// <summary>Also after a script reload in Play Mode, which loses this state and does not run Awake again.</summary>
+        void EnsureInitialised()
+        {
+            if (records == null) records = new SaveData(SaveData.DefaultPath);
+            if (contacts == null && !car.TryGetComponent(out contacts)) contacts = car.gameObject.AddComponent<CarContacts>();
+            if (interact != null) return;
             interact = new InputAction("Interact", InputActionType.Button);
             interact.AddBinding("<Keyboard>/e");
             interact.AddBinding("<Gamepad>/buttonWest");
             restart = new InputAction("Restart", InputActionType.Button);
             restart.AddBinding("<Keyboard>/backspace");
             restart.AddBinding("<Gamepad>/select");
-            contacts = car.gameObject.AddComponent<CarContacts>();
-            foreach (Sprint sprint in sprints) sprint.ShowBeacon(-1);
         }
 
         void OnEnable()
         {
+            EnsureInitialised();
             interact.Enable();
             restart.Enable();
-            previous = car.Body.position;
+            // The transform, not the Rigidbody property: the car's own Awake may not have run yet.
+            previous = car.transform.position;
         }
 
         void OnDisable()
@@ -106,6 +115,7 @@ namespace Redline.Events
 
         void Update()
         {
+            if (input.Blocked) return;   // a menu is open
             if (interact.WasPressedThisFrame()) Interact();
 
             if (State == SprintState.Idle) { restartHeld = 0f; return; }
@@ -140,6 +150,15 @@ namespace Redline.Events
             ActiveSprint = null;
             State = SprintState.Idle;
             Release();
+        }
+
+        /// <summary>Drops whatever is running without a result, before the car is moved somewhere else.</summary>
+        public void Abandon()
+        {
+            Quit();
+            ActiveZone = null;
+            Offered = null;
+            scorer.Reset();
         }
 
         public void Begin(Sprint sprint)
@@ -217,7 +236,7 @@ namespace Redline.Events
             bool record = records.Submit(trap.data.id, speed, stars, false);
             Report(new EventResult
             {
-                title = trap.data.title, value = $"{speed:F0} km/h", number = speed, stars = stars, newRecord = record
+                title = trap.data.title, value = Units.Speed(speed), number = speed, stars = stars, newRecord = record
             });
         }
 

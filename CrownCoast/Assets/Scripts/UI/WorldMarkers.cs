@@ -10,6 +10,7 @@ namespace Redline.UI
     {
         const float NearFade = 30f, NearGone = 15f, FarFade = 450f, FarGone = 650f;
         const float EdgeMargin = 70f;
+        const float LabelWidth = 250f, LabelHeight = 58f;
 
         class Marker
         {
@@ -19,12 +20,15 @@ namespace Redline.UI
             public CanvasGroup group;
             public TextMeshProUGUI distance;
             public int shown = -1;
+            public float range;
         }
 
         readonly EventManager events;
         readonly RectTransform area, pointer, pointerArrow;
         readonly TextMeshProUGUI pointerText;
         readonly List<Marker> markers = new List<Marker>();
+        readonly List<Marker> visible = new List<Marker>();
+        static readonly System.Comparison<Marker> Nearest = (a, b) => a.range.CompareTo(b.range);
         int pointerShown = -1;
 
         public WorldMarkers(RectTransform area, TMP_FontAsset font, EventManager events)
@@ -58,9 +62,11 @@ namespace Redline.UI
             markers.Add(m);
         }
 
-        public void Tick(Camera camera, Vector3 carPosition)
+        /// <param name="covered">Screen area of a card or panel; labels that would show through it are hidden.</param>
+        public void Tick(Camera camera, Vector3 carPosition, Rect covered)
         {
             bool racing = events.ActiveSprint != null;
+            visible.Clear();
             foreach (Marker m in markers)
             {
                 float d = Vector3.Distance(carPosition, m.position);
@@ -73,17 +79,58 @@ namespace Redline.UI
                     else
                     {
                         m.rect.anchoredPosition = Local(screen);
+                        m.range = d;
+                        visible.Add(m);
                         int rounded = Mathf.RoundToInt(d / 5f) * 5;
                         if (rounded != m.shown) m.distance.SetText("{0} m", m.shown = rounded);
                     }
                 }
                 m.group.alpha = alpha;
             }
+            Stack();
+            if (covered.width > 0f)
+                foreach (Marker m in visible)
+                {
+                    Vector2 size = new Vector2(LabelWidth, 54f) * area.lossyScale.x;
+                    if (covered.Overlaps(new Rect((Vector2)m.rect.position - size * 0.5f, size))) m.group.alpha = 0f;
+                }
             TickPointer(camera, carPosition);
+        }
+
+        /// <summary>Moves a label that would cover a nearer one up above it.</summary>
+        void Stack()
+        {
+            visible.Sort(Nearest);
+            for (int i = 1; i < visible.Count; i++)
+            {
+                Vector2 at = visible[i].rect.anchoredPosition;
+                // A move can bring it onto another label, so look again until it is clear.
+                for (int pass = 0; pass < i; pass++)
+                {
+                    bool moved = false;
+                    for (int k = 0; k < i; k++)
+                    {
+                        Vector2 other = visible[k].rect.anchoredPosition;
+                        if (Mathf.Abs(at.x - other.x) >= LabelWidth || Mathf.Abs(at.y - other.y) >= LabelHeight) continue;
+                        at.y = other.y + LabelHeight;
+                        moved = true;
+                    }
+                    if (!moved) break;
+                }
+                visible[i].rect.anchoredPosition = at;
+            }
         }
 
         Vector2 Local(Vector3 viewport) =>
             new Vector2((viewport.x - 0.5f) * area.rect.width, (viewport.y - 0.5f) * area.rect.height);
+
+        /// <summary>Screen rectangles of the labels shown now, for the tests.</summary>
+        public IEnumerable<Rect> ShownLabels()
+        {
+            foreach (Marker m in markers)
+                if (m.group.alpha > 0f)
+                    yield return new Rect(m.rect.anchoredPosition - new Vector2(125f, 27f), new Vector2(250f, 54f));
+        }
 
         /// <summary>Over the next gate when it is on screen, otherwise at the screen edge pointing to it.</summary>
         void TickPointer(Camera camera, Vector3 carPosition)

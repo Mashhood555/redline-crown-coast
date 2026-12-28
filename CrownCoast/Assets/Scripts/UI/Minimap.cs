@@ -34,22 +34,23 @@ namespace Redline.UI
             roads.texture = Texture = Draw(map);
             roads.raycastTarget = false;
 
-            foreach (SpeedTrap trap in events.Traps) Icon(trap.transform.position, "S", UiKit.Red, font);
-            foreach (DriftZone zone in events.Zones) Icon(zone.startGate.transform.position, "D", new Color(1f, 0.6f, 0.1f), font);
-            foreach (Sprint sprint in events.Sprints) Icon(sprint.startPoint.position, "R", new Color(0.15f, 0.55f, 0.95f), font);
+            foreach (SpeedTrap trap in events.Traps) Icon(trap.transform.position, EventKind.Trap);
+            foreach (DriftZone zone in events.Zones) Icon(zone.startGate.transform.position, EventKind.Drift);
+            foreach (Sprint sprint in events.Sprints) Icon(sprint.startPoint.position, EventKind.Sprint);
 
-            UiKit.Image(UiKit.Centre("Car", root, 0f, 0f, 30f, 30f), UiKit.Arrow, UiKit.White);
+            // A dark arrow behind the white one outlines it against the roads.
+            UiKit.Image(UiKit.Centre("CarEdge", root, 0f, 0f, 62f, 62f), UiKit.Arrow, new Color(0.02f, 0.02f, 0.03f));
+            UiKit.Image(UiKit.Centre("Car", root, 0f, 0f, 46f, 46f), UiKit.Arrow, new Color(0.25f, 1f, 0.45f));
             north = UiKit.Centre("North", root, 0f, Radius, 30f, 30f);
             UiKit.Image(north, UiKit.Disc, UiKit.Red);
             UiKit.Text(UiKit.Centre("N", north, 0f, 0f, 30f, 30f), font, 20f, UiKit.White).text = "N";
         }
 
-        void Icon(Vector3 world, string letter, Color colour, TMP_FontAsset font)
+        void Icon(Vector3 world, EventKind kind)
         {
-            RectTransform icon = UiKit.Rect("Icon", content, Vector2.zero, new Vector2(world.x, world.z) * perMetre, new Vector2(26f, 26f));
+            RectTransform icon = UiKit.Rect("Icon", content, Vector2.zero, new Vector2(world.x, world.z) * perMetre, new Vector2(34f, 34f));
             icon.pivot = new Vector2(0.5f, 0.5f);
-            UiKit.Image(icon, UiKit.Disc, colour);
-            UiKit.Text(UiKit.Centre("Letter", icon, 0f, 0f, 26f, 26f), font, 17f, UiKit.White).text = letter;
+            UiKit.EventIcon(icon, kind);
             icons.Add(icon);
         }
 

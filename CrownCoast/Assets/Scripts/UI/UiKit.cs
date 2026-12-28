@@ -4,6 +4,8 @@ using UnityEngine.UI;
 
 namespace Redline.UI
 {
+    public enum EventKind { Trap, Drift, Sprint }
+
     /// <summary>Small helpers for building the HUD in code, and its few sprites (drawn once at start).</summary>
     public static class UiKit
     {
@@ -11,6 +13,27 @@ namespace Redline.UI
         public static readonly Color White = new Color(0.97f, 0.97f, 0.97f);
         public static readonly Color Red = new Color(0.93f, 0.16f, 0.18f);
         public static readonly Color Dim = new Color(1f, 1f, 1f, 0.18f);
+
+        public static readonly Color[] Medals =
+        {
+            Dim, new Color(0.8f, 0.5f, 0.25f), new Color(0.82f, 0.85f, 0.9f), new Color(1f, 0.8f, 0.15f)
+        };
+
+        /// <summary>Trap: red triangle. Drift: orange diamond. Sprint: blue circle. Each with a dark outline.</summary>
+        public static void EventIcon(RectTransform rect, EventKind kind)
+        {
+            Sprite shape = kind == EventKind.Trap ? Triangle : kind == EventKind.Drift ? Diamond : Disc;
+            Color colour = kind == EventKind.Trap ? Red : kind == EventKind.Drift ? new Color(1f, 0.65f, 0.05f) : new Color(0.15f, 0.6f, 1f);
+            Image(rect, shape, new Color(0.02f, 0.02f, 0.03f));
+            Image(Centre("Fill", rect, 0f, kind == EventKind.Trap ? -rect.sizeDelta.y * 0.04f : 0f,
+                rect.sizeDelta.x * 0.7f, rect.sizeDelta.y * 0.7f), shape, colour);
+        }
+
+        static Sprite triangle, diamond;
+
+        static Sprite Triangle => triangle != null ? triangle : triangle = Make(128, (x, y) =>
+            Mathf.Min(y + 48f, (60f - y) * 0.5f - Mathf.Abs(x) * 0.866f));
+        static Sprite Diamond => diamond != null ? diamond : diamond = Make(128, (x, y) => (62f - Mathf.Abs(x) - Mathf.Abs(y)) * 0.707f);
 
         public static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
         {

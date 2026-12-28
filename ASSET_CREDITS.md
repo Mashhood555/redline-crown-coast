@@ -8,5 +8,9 @@
 ## Audio
 
 - **"Car tire squeal skid loop"** by Tom Haigh (audible-edge), loop edit submitted by qubodup (https://opengameart.org/content/car-tire-squeal-skid-loop), licensed under Creative Commons Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/).
-  Used in REDLINE: Crown Coast as the tyre squeal; imported as mono Vorbis, with volume and pitch varied at runtime.
+  Modified for REDLINE: Crown Coast, where it is the tyre squeal (converted to mono Vorbis; volume and pitch varied at runtime).
 - All other vehicle sounds (engine, wind, road, grass, gear shift, exhaust pops) are original, synthesised by `Tools/Audio/generate_vehicle_audio.py` (style "growl").
+
+## Fonts
+
+- **Liberation Sans** (from TextMeshPro Essential Resources), licensed under the SIL Open Font License 1.1. Used unmodified for all on-screen text.

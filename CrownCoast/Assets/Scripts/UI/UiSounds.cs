@@ -20,6 +20,7 @@ namespace Redline.UI
             source = GetComponent<AudioSource>();
             source.spatialBlend = 0f;
             source.playOnAwake = false;
+            source.ignoreListenerPause = true;
         }
 
         public void Play(Cue cue)

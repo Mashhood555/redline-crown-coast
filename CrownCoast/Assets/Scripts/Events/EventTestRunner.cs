@@ -8,6 +8,10 @@ using Redline.UI;
 using Redline.Vehicle;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UI;
 
 namespace Redline.Events
 {
@@ -25,6 +29,9 @@ namespace Redline.Events
         VehicleController car;
         VehicleInput input;
         Hud hud;
+        GameMenu menu;
+        Vector3 home;
+        Quaternion homeRotation;
         RoadMap map;
         StreamWriter file;
         string exports;
@@ -40,6 +47,9 @@ namespace Redline.Events
         {
             events = manager;
             hud = display;
+            menu = events.transform.parent.GetComponentInChildren<GameMenu>();
+            home = manager.Car.transform.position;
+            homeRotation = manager.Car.transform.rotation;
             measure = measureTargets;
             car = manager.Car;
             input = manager.Input;
@@ -91,6 +101,8 @@ namespace Redline.Events
             yield return step;
             BuildSpeedLimits();
             yield return Guard("HUD", HudMatches());
+            yield return Guard("Menus", Menus());
+            yield return Guard("World labels", Labels());
             yield return Guard("Speed traps", Traps());
             yield return Guard("Drift rules", Drifts());
             foreach (Sprint sprint in events.Sprints) yield return Guard(sprint.data.title, SprintRun(sprint));
@@ -280,6 +292,273 @@ namespace Redline.Events
                 gearWrong == 0 && worstRevs <= 0.03f);
         }
 
+        // ---------------------------------------------------------------- menus
+
+        Gamepad pad;
+        Keyboard keys;
+        Mouse mouse;
+
+        /// <summary>Real time, because the pause menu stops game time.</summary>
+        static IEnumerator Real(float seconds)
+        {
+            for (float until = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < until;) yield return null;
+        }
+
+        IEnumerator Press(GamepadButton button)
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState(button));
+            yield return Real(0.15f);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return Real(0.15f);
+        }
+
+        IEnumerator Press(Key key)
+        {
+            InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+            yield return Real(0.15f);
+            InputSystem.QueueStateEvent(keys, new KeyboardState());
+            yield return Real(0.15f);
+        }
+
+        IEnumerator Click(Component target)
+        {
+            // An overlay canvas has screen pixels as world units.
+            var corners = new Vector3[4];
+            ((RectTransform)target.transform).GetWorldCorners(corners);
+            Vector2 at = (corners[0] + corners[2]) * 0.5f;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = at });
+            yield return Real(0.15f);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Left));
+            yield return Real(0.15f);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = at });
+            yield return Real(0.15f);
+        }
+
+        static string Selected() => EventSystem.current.currentSelectedGameObject != null
+            ? EventSystem.current.currentSelectedGameObject.name : "nothing";
+
+        Selectable Control(string name)
+        {
+            foreach (Selectable s in menu.Controls)
+                if (s.name == name) return s;
+            throw new Exception($"no control '{name}' on the {menu.Page} page");
+        }
+
+        IEnumerator Menus()
+        {
+            Time.timeScale = 1f;
+            car.Teleport(home, homeRotation);
+            input.SetOverride(0f, 0f, 0f, false);
+            yield return Real(1f);
+            pad = InputSystem.AddDevice<Gamepad>();
+            keys = InputSystem.AddDevice<Keyboard>();
+            mouse = InputSystem.AddDevice<Mouse>();
+            InputSettings.BackgroundBehavior background = InputSystem.settings.backgroundBehavior;
+            InputSettings.EditorInputBehaviorInPlayMode editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            try
+            {
+                // Main menu: the car ignores input while the camera circles it.
+                menu.Open(MenuPage.Main);
+                input.SetOverride(1f, 0f, 0.5f, false);
+                Vector3 parked = car.Body.position, camera = Camera.main.transform.position;
+                yield return Real(3f);
+                Result("Main menu: no input reaches the car", "moved < 0.3 m",
+                    $"moved {F(Vector3.Distance(parked, car.Body.position), 2)} m at full throttle", Vector3.Distance(parked, car.Body.position) < 0.3f);
+                float circled = Vector3.Distance(camera, Camera.main.transform.position);
+                Result("Main menu: camera circles the car", "moves, stays 4-8 m away",
+                    $"moved {F(circled)} m, {F(Vector3.Distance(Camera.main.transform.position, car.Body.position))} m from the car",
+                    circled > 0.5f && Vector3.Distance(Camera.main.transform.position, car.Body.position) < 8f);
+                input.ClearOverride();
+                yield return Shot("play_menu.png");
+                car.Teleport(map.At(400f) + Vector3.up * 0.05f, Quaternion.LookRotation(map.Direction(400f)));
+
+                yield return Press(GamepadButton.DpadDown);
+                string second = Selected();
+                yield return Press(Key.UpArrow);
+                Result("Menu: gamepad and keyboard move the selection", "Events, then Drive", $"{second}, then {Selected()}",
+                    second == "Events" && Selected() == "Drive");
+                yield return Press(Key.Enter);
+                Result("Menu: Enter drives", "menu closed, cursor hidden", $"page {menu.Page}, cursor {Cursor.visible}",
+                    menu.Page == MenuPage.None && !Cursor.visible);
+
+                // Pause while moving: everything stops.
+                input.SetOverride(1f, 0f, 0f, false);
+                yield return Real(2f);
+                yield return Press(Key.Escape);
+                Vector3 frozen = car.Body.position;
+                float time = Time.time, speed = car.SpeedKmh;
+                yield return Real(2f);
+                Result("Pause: Esc stops the game", "no movement or game time, sound paused",
+                    $"page {menu.Page}, moved {F(Vector3.Distance(frozen, car.Body.position), 2)} m, time {F(Time.time - time, 2)} s, audio paused {AudioListener.pause}",
+                    menu.Page == MenuPage.Pause && car.Body.position == frozen && Time.time == time && AudioListener.pause && speed > 10f);
+                yield return Shot("play_pause.png");
+                yield return Press(Key.Escape);
+                Result("Pause: Esc resumes", "running again", $"page {menu.Page}, time scale {F(Time.timeScale)}, audio paused {AudioListener.pause}",
+                    menu.Page == MenuPage.None && Time.timeScale == 1f && !AudioListener.pause);
+                input.ClearOverride();
+
+                // Sprint timer.
+                events.Begin(events.Sprints[0]);
+                while (events.State == SprintState.Countdown) yield return step;
+                yield return Real(1f);
+                yield return Press(GamepadButton.Start);
+                float race = events.RaceTime;
+                yield return Real(2f);
+                Result("Pause: sprint timer stops", "unchanged over 2 s", $"page {menu.Page}, {F(race, 2)} -> {F(events.RaceTime, 2)} s",
+                    menu.Page == MenuPage.Pause && race > 0.3f && events.RaceTime == race);
+
+                // Every page by gamepad, mouse and keyboard.
+                yield return Click(Control("Settings"));
+                bool byMouse = menu.Page == MenuPage.Settings;
+                Result("Menu: mouse click opens a page", "Settings", menu.Page.ToString(), byMouse);
+                if (!byMouse) menu.Open(MenuPage.Settings);
+                yield return Settings();
+                yield return Press(GamepadButton.East);
+                Result("Menu: gamepad B goes back", "Pause", menu.Page.ToString(), menu.Page == MenuPage.Pause);
+
+                menu.Open(MenuPage.Controls);
+                yield return Shot("play_controls.png");
+                menu.Open(MenuPage.Credits);
+                yield return Shot("play_credits.png");
+                string credits = "";
+                foreach (TMPro.TMP_Text t in menu.GetComponentsInChildren<TMPro.TMP_Text>()) credits += t.text;
+                Result("Credits: required entries", "SDC PERFORMANCE, Tom Haigh, both modified",
+                    $"SDC {credits.Contains("SDC PERFORMANCE")}, Haigh {credits.Contains("Tom Haigh")}, 'Modified' x{credits.Split(new[] { "Modified for" }, StringSplitOptions.None).Length - 1}",
+                    credits.Contains("SDC PERFORMANCE") && credits.Contains("Tom Haigh") && credits.Split(new[] { "Modified for" }, StringSplitOptions.None).Length == 3);
+
+                yield return GoThere();
+
+                menu.Open(MenuPage.Pause);
+                yield return Click(Control("Go to start"));
+                Result("Pause: Go to start", "back on the start spot", $"page {menu.Page}, {F(Vector3.Distance(car.Body.position, home))} m from it",
+                    menu.Page == MenuPage.None && Vector3.Distance(car.Body.position, home) < 1f);
+                menu.Open(MenuPage.Pause);
+                yield return Click(Control("Main menu"));
+                Result("Pause: Main menu", "main menu, unpaused", $"page {menu.Page}, time scale {F(Time.timeScale)}",
+                    menu.Page == MenuPage.Main && Time.timeScale == 1f);
+            }
+            finally
+            {
+                menu.Drive();
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+                InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(keys);
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        IEnumerator Settings()
+        {
+            events.Records.Submit("kept", 1f, 1, false);
+            yield return Shot("play_settings.png");
+
+            // The volume slider is selected first: two steps left with the gamepad.
+            yield return Press(GamepadButton.DpadLeft);
+            yield return Press(GamepadButton.DpadLeft);
+            float volume = AudioListener.volume;
+            foreach (string name in new[] { "Motion blur", "Camera shake", "Full screen", "Speed units" }) yield return Toggle(name);
+            var saved = new SaveData(events.Records.Path);
+            GameSettings s = saved.Settings;
+            VehicleCamera follow = Camera.main.GetComponent<VehicleCamera>();
+            Result("Settings: applied", "volume 0.8, blur and shake off, mph",
+                $"volume {F(volume, 2)}, blur {follow.MotionBlurEnabled}, shake {follow.ShakeEnabled}, mph {Units.Mph}",
+                Mathf.Approximately(volume, 0.8f) && !follow.MotionBlurEnabled && !follow.ShakeEnabled && Units.Mph);
+            Result("Settings: saved with the progress file", "same after reload",
+                $"volume {F(s.masterVolume, 2)}, blur {s.motionBlur}, shake {s.cameraShake}, full screen {s.fullScreen}, mph {s.mph}",
+                Mathf.Approximately(s.masterVolume, 0.8f) && !s.motionBlur && !s.cameraShake && !s.fullScreen && s.mph && saved.Get("kept") != null);
+
+            yield return Click(Control("Reset progress"));
+            yield return Click(Control("Cancel"));
+            bool kept = events.Records.Get("kept") != null;
+            yield return Click(Control("Reset progress"));
+            yield return Click(Control("Erase"));
+            saved = new SaveData(events.Records.Path);
+            Result("Settings: reset progress asks first", "Cancel keeps, Erase clears results, settings stay",
+                $"after cancel {(kept ? "kept" : "gone")}, after erase {(saved.Get("kept") == null ? "cleared" : "still there")}, mph {saved.Settings.mph}",
+                kept && saved.Get("kept") == null && saved.Settings.mph);
+
+            // Back to the defaults for the other tests; the speedometer is read in mph on the way.
+            events.Quit();
+            menu.Drive();
+            input.SetOverride(1f, 0f, 0f, false);
+            yield return Real(2.5f);
+            yield return new WaitForEndOfFrame();
+            Result("Settings: speedometer in mph", "0.621 of km/h while moving",
+                $"shows {hud.Speedometer.ShownSpeed}, car {F(car.SpeedKmh)} km/h",
+                car.SpeedKmh > 30f && Mathf.Abs(hud.Speedometer.ShownSpeed - car.SpeedKmh * 0.621371f) <= 1f);
+            input.SetOverride(0f, 1f, 0f, false);
+            events.UseRecords(TempSave("run"));
+            yield return Real(0.2f);
+            menu.Open(MenuPage.Pause);
+            menu.Open(MenuPage.Settings);
+        }
+
+        IEnumerator Toggle(string label)
+        {
+            // Each row is a label and a button showing the value, in the order of the controls after the slider.
+            int index = Array.IndexOf(new[] { "Motion blur", "Camera shake", "Full screen", "Speed units" }, label) + 1;
+            yield return Click(menu.Controls[index]);
+        }
+
+        IEnumerator GoThere()
+        {
+            var places = new List<(string title, float s, Vector3 at)>();
+            foreach (SpeedTrap t in events.Traps) places.Add((t.data.title, t.data.s, t.transform.position));
+            foreach (DriftZone z in events.Zones) places.Add((z.data.title, z.data.sStart, z.startGate.transform.position));
+            foreach (Sprint s in events.Sprints) places.Add((s.data.title, s.data.sStart, s.startPoint.position));
+
+            menu.Open(MenuPage.Pause);
+            menu.Open(MenuPage.Events);
+            yield return Shot("play_events.png");
+            int buttons = menu.Controls.Count - 1;
+            Result("Events page lists every event", "7", buttons.ToString(), buttons == 7);
+
+            var contacts = car.GetComponent<CarContacts>();
+            for (int i = 0; i < places.Count; i++)
+            {
+                menu.Open(MenuPage.Pause);
+                menu.Open(MenuPage.Events);
+                int hitsBefore = contacts.Hits;
+                yield return Click(menu.Controls[i]);
+                input.SetOverride(0f, 0f, 0f, false);
+                yield return Real(1.2f);
+                float run = Mathf.Repeat(places[i].s - map.Nearest(car.Body.position, places[i].s - 150f, 40f), map.Length);
+                float toGate = Vector3.Distance(car.Body.position, places[i].at);
+                bool ok = menu.Page == MenuPage.None && map.OffRoad(car.Body.position) <= 0f && Vector3.Dot(car.transform.up, Vector3.up) > 0.95f
+                          && Mathf.Abs(run - 150f) < 5f && car.SpeedKmh < 3f && contacts.Hits == hitsBefore;
+                Result($"Go there: {places[i].title}", "on the road, upright, 150 m before",
+                    $"{F(run, 0)} m before ({F(toGate, 0)} m straight), off road {F(map.OffRoad(car.Body.position))} m, up {F(Vector3.Dot(car.transform.up, Vector3.up), 2)}, {F(car.SpeedKmh)} km/h",
+                    ok);
+            }
+            input.ClearOverride();
+        }
+
+        // ---------------------------------------------------------------- world labels
+
+        IEnumerator Labels()
+        {
+            int checkedViews = 0, overlaps = 0, most = 0;
+            string worst = "";
+            for (float s = 0f; s < map.Length; s += 250f)
+            {
+                car.Teleport(map.At(s) + Vector3.up * 0.1f, Quaternion.LookRotation(map.Direction(s)));
+                Camera.main.GetComponent<VehicleCamera>().Snap();
+                yield return null;
+                yield return null;
+                var shown = new List<Rect>(hud.Markers.ShownLabels());
+                checkedViews++;
+                most = Mathf.Max(most, shown.Count);
+                for (int a = 0; a < shown.Count; a++)
+                    for (int b = a + 1; b < shown.Count; b++)
+                        if (shown[a].Overlaps(shown[b])) { overlaps++; worst = $"at s {F(s, 0)}"; }
+            }
+            Result("World labels do not overlap", "0 overlapping pairs",
+                $"{overlaps} in {checkedViews} views round the loop, up to {most} labels at once {worst}", overlaps == 0);
+        }
+
         // ---------------------------------------------------------------- traps
 
         IEnumerator Traps()
@@ -309,7 +588,20 @@ namespace Redline.Events
                     // Back in front of the gantry while the result card is still up.
                     yield return Place(trap.data.s - 34f, 1f);
                     yield return Shot("play_trap.png");
+                    Rect card = hud.Panel.Covered;
+                    int through = 0;
+                    foreach (Rect label in hud.Markers.ShownLabels())
+                        if (card.Overlaps(ScreenRect(label))) through++;
+                    Result("No world label under the result card", "0", $"{through}, card up {hud.Panel.CardVisible}",
+                        hud.Panel.CardVisible && through == 0);
                 }
+        }
+
+        /// <summary>From a marker area rect (canvas units, centre origin) to screen pixels.</summary>
+        Rect ScreenRect(Rect r)
+        {
+            float k = hud.Canvas.scaleFactor;
+            return new Rect(new Vector2(Screen.width, Screen.height) * 0.5f + r.position * k, r.size * k);
         }
 
         // ---------------------------------------------------------------- drift

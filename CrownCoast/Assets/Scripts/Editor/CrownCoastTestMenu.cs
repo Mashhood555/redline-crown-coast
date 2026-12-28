@@ -1,5 +1,6 @@
 using Redline.Vehicle;
 using Redline.World;
+using Redline.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -52,6 +53,10 @@ namespace Redline.EditorTools
                 EditorApplication.isPlaying = false;
                 return;
             }
+            CameraTestMenu.SkipMenu();
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (Redline.Events.EventManager events in root.GetComponentsInChildren<Redline.Events.EventManager>())
+                    CameraTestMenu.UseTemporarySave(events);
             new GameObject("WorldTestRunner").AddComponent<WorldTestRunner>().Begin(vehicle, camera, recovery);
         }
     }

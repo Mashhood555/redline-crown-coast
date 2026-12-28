@@ -109,10 +109,26 @@ namespace Redline.EditorTools
             Set(hud, "font", font);
             Set(hud, "sounds", sounds);
 
+            var menu = Child(top, "Menu", Vector3.zero).gameObject.AddComponent<GameMenu>();
+            Set(menu, "events", manager);
+            Set(menu, "hud", hud);
+            Set(menu, "view", view);
+            Set(menu, "font", font);
+            Set(menu, "credits", CopyCredits());
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Events] Built: {traps.Length} traps, {zones.Length} drift zones, {sprints.Length} sprints, loop {map.Length:F1} m.");
+        }
+
+        /// <summary>A player build cannot read the file at the repository root, so the menu shows a copy.</summary>
+        public static TextAsset CopyCredits()
+        {
+            const string path = "Assets/Settings/Credits.md";
+            File.Copy(Path.Combine(Application.dataPath, "../../ASSET_CREDITS.md"), path, true);
+            AssetDatabase.ImportAsset(path);
+            return AssetDatabase.LoadAssetAtPath<TextAsset>(path);
         }
 
         // ---------------------------------------------------------------- data

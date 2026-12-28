@@ -19,6 +19,7 @@ namespace Redline.EditorTools
         {
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/CrownCoast.app"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            EventBuilder.CopyCredits();   // the menu shows the current credits
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { CrownCoastGenerator.ScenePath },

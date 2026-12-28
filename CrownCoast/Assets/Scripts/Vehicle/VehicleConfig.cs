@@ -247,8 +247,6 @@ namespace Redline.Vehicle
         public float chaseFovMax = 88f;
         public float cockpitFovMin = 65f;
         public float cockpitFovMax = 78f;
-        [Tooltip("Chase camera drop at full speed (m).")]
-        public float chaseSpeedDrop = 0.3f;
         [Tooltip("Chase distance change per m/s2 of acceleration (m).")]
         public float chaseAccelPull = 0.08f;
         public float chaseMaxPullBack = 0.7f;

@@ -51,6 +51,7 @@ namespace Redline.EditorTools
                 EditorApplication.isPlaying = false;
                 return;
             }
+            CameraTestMenu.SkipMenu();
             new GameObject("EventTestRunner").AddComponent<EventTestRunner>().Begin(manager, hud, mode == "measure");
         }
     }

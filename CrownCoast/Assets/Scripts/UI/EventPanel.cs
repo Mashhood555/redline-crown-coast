@@ -9,13 +9,9 @@ namespace Redline.UI
     public class EventPanel
     {
         const float CardSeconds = 5f;
-        static readonly Color[] MedalColours =
-        {
-            UiKit.Dim, new Color(0.8f, 0.5f, 0.25f), new Color(0.82f, 0.85f, 0.9f), new Color(1f, 0.8f, 0.15f)
-        };
-
         readonly EventManager events;
         readonly GameObject panel, card, prompt;
+        readonly Vector3[] corners = new Vector3[4];
         readonly TextMeshProUGUI title, big, line, hint, cardTitle, cardValue, cardNote, promptText, countdown;
         readonly Image[] stars = new Image[3];
         float cardLeft, goLeft;
@@ -65,6 +61,18 @@ namespace Redline.UI
             prompt.SetActive(false);
         }
 
+        /// <summary>The screen area (pixels) of the result card or event panel, empty if neither is up.</summary>
+        public Rect Covered
+        {
+            get
+            {
+                GameObject shown = card.activeSelf ? card : panel.activeSelf ? panel : null;
+                if (shown == null) return default;
+                ((RectTransform)shown.transform).GetWorldCorners(corners);   // an overlay canvas: world = screen
+                return UnityEngine.Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+        }
+
         public void Show(EventResult result)
         {
             cardTitle.text = result.title.ToUpperInvariant();
@@ -73,8 +81,8 @@ namespace Redline.UI
             {
                 // A sprint shows one star in its medal's colour.
                 stars[i].gameObject.SetActive(!result.isSprint || i == 1);
-                stars[i].color = result.isSprint ? MedalColours[result.stars]
-                    : i < result.stars ? MedalColours[3] : UiKit.Dim;
+                stars[i].color = result.isSprint ? UiKit.Medals[result.stars]
+                    : i < result.stars ? UiKit.Medals[3] : UiKit.Dim;
             }
             string medal = !result.isSprint ? "" : result.stars == 3 ? "GOLD MEDAL" : result.stars == 2 ? "SILVER MEDAL"
                 : result.stars == 1 ? "BRONZE MEDAL" : "NO MEDAL";
