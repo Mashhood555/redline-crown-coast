@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Redline.Events;
+using Redline.Racing;
 using TMPro;
 using UnityEngine;
 
@@ -31,7 +32,7 @@ namespace Redline.UI
         static readonly System.Comparison<Marker> Nearest = (a, b) => a.range.CompareTo(b.range);
         int pointerShown = -1;
 
-        public WorldMarkers(RectTransform area, TMP_FontAsset font, EventManager events)
+        public WorldMarkers(RectTransform area, TMP_FontAsset font, EventManager events, RaceManager races = null)
         {
             this.area = area;
             this.events = events;
@@ -42,6 +43,9 @@ namespace Redline.UI
                 Add(font, z.data.title + " drift", z.endGate.transform.position + Vector3.up * 8f);
             }
             foreach (Sprint s in events.Sprints) Add(font, s.data.title + " sprint", s.startPoint.position + Vector3.up * 8f);
+            if (races != null)
+                for (int i = 0; i < races.Routes.Count; i++)
+                    Add(font, races.Routes[i].title + " race", races.Markers[i].position + Vector3.up * 8f);
 
             pointer = UiKit.Centre("Pointer", area, 0f, 0f, 60f, 60f);
             pointerArrow = UiKit.Centre("Arrow", pointer, 0f, 0f, 56f, 56f);
@@ -65,7 +69,7 @@ namespace Redline.UI
         /// <param name="covered">Screen area of a card or panel; labels that would show through it are hidden.</param>
         public void Tick(Camera camera, Vector3 carPosition, Rect covered)
         {
-            bool racing = events.ActiveSprint != null;
+            bool racing = events.ActiveSprint != null || events.Suspended;
             visible.Clear();
             foreach (Marker m in markers)
             {

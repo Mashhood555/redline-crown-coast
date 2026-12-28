@@ -119,6 +119,8 @@ namespace Redline.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
+            // The HUD and menu were rebuilt, so the races have to be wired to them again.
+            if (GameObject.Find("Races") != null) RaceBuilder.Build();
             Debug.Log($"[Events] Built: {traps.Length} traps, {zones.Length} drift zones, {sprints.Length} sprints, loop {map.Length:F1} m.");
         }
 

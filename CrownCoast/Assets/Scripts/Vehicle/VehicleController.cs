@@ -79,6 +79,8 @@ namespace Redline.Vehicle
         /// <summary>Whether this wheel (FL, FR, RL, RR) touched the ground at the last physics step.</summary>
         public bool WheelGrounded(int wheel) => grounded[wheel];
         public float TractionCutFactor => tcFactor;
+        /// <summary>Multiplier on the engine's drive torque. 1 for the player; race rivals use it to catch up.</summary>
+        public float PowerScale { get; set; } = 1f;
         public float RearGripScale => rearGrip;
         public bool IsDonut => donut;
         public bool IsHoldingDrift => drifting;
@@ -447,7 +449,7 @@ namespace Redline.Vehicle
                 : 1f;
             tcFactor = Mathf.MoveTowards(tcFactor, target, dt * (target < tcFactor ? 40f : 6f));
 
-            if (torque * driveSign > 0f) torque *= tcFactor;   // never scale engine braking
+            if (torque * driveSign > 0f) torque *= tcFactor * PowerScale;   // never scale engine braking
 
             frontLeft.motorTorque = 0f;
             frontRight.motorTorque = 0f;

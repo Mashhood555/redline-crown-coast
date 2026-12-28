@@ -50,6 +50,11 @@ namespace Redline.Events
         public SaveData Records => records;
         public DriftScorer Scorer => scorer;
 
+        /// <summary>A race is on: no trap, drift zone or sprint runs or is offered.</summary>
+        public bool Suspended { get; set; }
+        /// <summary>A sound cue asked for by another system.</summary>
+        public void Sound(Cue cue) => Sounded?.Invoke(cue);
+
         public DriftZone ActiveZone { get; private set; }
         public Sprint ActiveSprint { get; private set; }
         /// <summary>The sprint whose start marker the car is in.</summary>
@@ -115,7 +120,7 @@ namespace Redline.Events
 
         void Update()
         {
-            if (input.Blocked) return;   // a menu is open
+            if (input.Blocked || Suspended) return;   // a menu is open, or a race is on
             if (interact.WasPressedThisFrame()) Interact();
 
             if (State == SprintState.Idle) { restartHeld = 0f; return; }
@@ -197,6 +202,7 @@ namespace Redline.Events
 
         void FixedUpdate()
         {
+            if (Suspended) { previous = car.Body.position; seenHits = contacts.Hits; return; }
             Vector3 position = car.Body.position;
             float kmh = car.SpeedKmh;
             // A reset, a fall recovery or a restart moves the car without driving through anything.

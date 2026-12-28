@@ -1,4 +1,5 @@
 using Redline.Events;
+using Redline.Racing;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +18,7 @@ namespace Redline.UI
         [SerializeField] Camera view;
         [SerializeField] TMP_FontAsset font;
         [SerializeField] UiSounds sounds;
+        [SerializeField] RaceManager races;
 
         RectTransform safe;
         Rect appliedSafe;
@@ -26,6 +28,7 @@ namespace Redline.UI
         public Minimap Minimap { get; private set; }
         public EventPanel Panel { get; private set; }
         public WorldMarkers Markers { get; private set; }
+        public RaceHud Race { get; private set; }
         public Canvas Canvas { get; private set; }
 
         bool visible = true;
@@ -61,10 +64,11 @@ namespace Redline.UI
             full.anchorMax = Vector2.one;
             safe = UiKit.Centre("Safe", root.transform, 0f, 0f, 0f, 0f);
 
-            Markers = new WorldMarkers(full, font, events);
+            Markers = new WorldMarkers(full, font, events, races);
             Speedometer = new Speedometer(safe, font, events.Car, events.Input);
-            Minimap = new Minimap(safe, font, events);
+            Minimap = new Minimap(safe, font, events, races);
             Panel = new EventPanel(safe, font, events);
+            if (races != null) Race = new RaceHud(full, safe, font, races);
             ApplySafeArea();
 
             events.Finished += Panel.Show;
@@ -97,6 +101,7 @@ namespace Redline.UI
             Minimap.Tick(events.Car.transform);
             Panel.Tick(Time.deltaTime);
             Markers.Tick(view, events.Car.transform.position, Panel.Covered);
+            Race?.Tick(view, Time.deltaTime);
         }
     }
 }

@@ -1,0 +1,287 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a97532521a7040b1b5127055d5a8acf, type: 3}
+  m_Name: RivalCarConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.VehicleConfig
+  mass: 1600
+  centerOfMass: {x: 0, y: 0.4, z: -0.15}
+  linearDamping: 0
+  angularDamping: 0.05
+  frontWheelRadius: 0.333
+  rearWheelRadius: 0.354
+  suspensionDistance: 0.2
+  targetPosition: 0.21
+  frontSpring: 45000
+  rearSpring: 55000
+  frontDamper: 4000
+  rearDamper: 4900
+  frontWheelMass: 25
+  rearWheelMass: 30
+  forceAppPointDistance: 0.15
+  substepSpeedThreshold: 5
+  substepsBelow: 12
+  substepsAbove: 15
+  forwardFriction:
+    extremumSlip: 0.35
+    extremumValue: 1
+    asymptoteSlip: 0.8
+    asymptoteValue: 0.75
+    stiffness: 1.6
+  frontSidewaysFriction:
+    extremumSlip: 0.22
+    extremumValue: 1
+    asymptoteSlip: 0.6
+    asymptoteValue: 0.8
+    stiffness: 1.65
+  rearSidewaysFriction:
+    extremumSlip: 0.25
+    extremumValue: 1
+    asymptoteSlip: 0.7
+    asymptoteValue: 0.85
+    stiffness: 1.8
+  torqueCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 1000
+      value: 400
+      inSlope: 0.1
+      outSlope: 0.1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 2000
+      value: 500
+      inSlope: 0.083333336
+      outSlope: 0.083333336
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 3500
+      value: 600
+      inSlope: 0.055833336
+      outSlope: 0.055833336
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 5500
+      value: 690
+      inSlope: 0.012500001
+      outSlope: 0.012500001
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 7000
+      value: 660
+      inSlope: -0.0356
+      outSlope: -0.0356
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 8250
+      value: 596
+      inSlope: -0.1376
+      outSlope: -0.1376
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 8500
+      value: 540
+      inSlope: -0.224
+      outSlope: -0.224
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  idleRpm: 1000
+  limiterRpm: 8500
+  launchRpm: 4500
+  drivetrainEfficiency: 0.9
+  engineBrakeTorque: 50
+  forwardGears:
+  - 3.91
+  - 2.44
+  - 1.81
+  - 1.46
+  - 1.24
+  - 1.08
+  - 0.93
+  reverseRatio: 2.93
+  finalDrive: 3.54
+  shiftUpRpm: 8200
+  shiftDownRpm: 4000
+  upshiftMinRoadFraction: 0.8
+  shiftTime: 0.1
+  minTimeInGear: 0.4
+  maxReverseSpeedKmh: 50
+  frontBrakeTorque: 2500
+  rearBrakeTorque: 1450
+  handbrakeTorque: 5000
+  parkingBrakeTorque: 2500
+  absSlipThreshold: 0.3
+  absReleaseRate: 8
+  absReapplyRate: 6
+  absTrimMin: 0.4
+  absTrimMax: 1.3
+  absGrassScale: 0.72
+  brakeBoostMax: 2.8
+  brakeBoostStartKmh: 100
+  brakeBoostEndKmh: 160
+  brakeGripMax: 1.5
+  brakeGripStartKmh: 100
+  brakeGripEndKmh: 250
+  airBrakeStartKmh: 120
+  airBrakeFullKmh: 160
+  airBrakeDragArea: 2.2
+  airBrakeDownforceArea: 2
+  brakeBlendTime: 0.1
+  brakeStabilityGain: 12000
+  tailLightEmission: 0.35
+  tailLightColor: 0.5
+  brakeLightEmission: 4
+  maxSteerAngle: 34
+  minSteerAngle: 9
+  steerFullSpeedKmh: 200
+  steerRise: 5
+  steerRiseHighSpeed: 2.2
+  steerReturn: 7
+  airDensity: 1.2
+  dragArea: 0.7
+  downforceArea: 1
+  frontAntiRoll: 7000
+  rearAntiRoll: 5500
+  tractionControlStrength: 1
+  tractionControlSlip: 0.35
+  stabilityStrength: 1
+  stabilityGain: 4000
+  stabilityLatAccel: 12
+  handbrakeRearGrip: 0.55
+  gripRestoreTime: 0.5
+  driftAngleThreshold: 12
+  driftAssistRelax: 0.2
+  countersteerGain: 0.4
+  countersteerMax: 12
+  powerHandbrakeBrake: 0.12
+  gripDropRate: 8
+  donutMaxSpeedKmh: 25
+  donutExitSpeedKmh: 40
+  donutRearSideGrip: 0.14
+  donutRearForwardGrip: 0.6
+  donutPivotDamping: 6000
+  donutPivotMaxForce: 6000
+  donutYawRate: 2.2
+  donutYawGain: 13000
+  donutYawMaxTorque: 17000
+  driftEnterAngle: 15
+  driftExitAngle: 10
+  driftHoldRearGrip: 0.8
+  driftTargetAngle: 30
+  driftSteerRange: 12
+  driftYawGain: 250
+  driftYawDamping: 60
+  driftYawMaxTorque: 6000
+  spinDampStartAngle: 45
+  spinDampFullAngle: 80
+  spinDampGain: 6000
+  spinDampMaxTorque: 9000
+  skidSideSlipStart: 0.25
+  skidSideSlipFull: 0.6
+  skidSpinSlipStart: 0.5
+  skidSpinSlipFull: 1
+  skidBrakeSlipStart: 0.2
+  skidBrakeSlipFull: 0.5
+  skidMaxOpacity: 0.75
+  skidFrontWidth: 0.25
+  skidRearWidth: 0.33
+  skidLift: 0.03
+  skidSectionLength: 0.3
+  grassGrip: 0.6
+  grassRollingResistance: 1200
+  grassDragPerSpeedSq: 6
+  grassMaxResistance: 10000
+  surfaceBlendTime: 0.15
+  grassSkidColor:
+    serializedVersion: 2
+    rgba: 4280697439
+  grassSkidOpacity: 0.55
+  speedFovCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 100
+      value: 0.12
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 200
+      value: 0.6
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 300
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  chaseFovMin: 60
+  chaseFovMax: 88
+  cockpitFovMin: 65
+  cockpitFovMax: 78
+  chaseAccelPull: 0.08
+  chaseMaxPullBack: 0.7
+  chaseMaxPushIn: 0.5
+  shakeStartKmh: 150
+  shakeFullKmh: 320
+  chaseShake: 0.025
+  cockpitShake: 0.004
+  shakeFrequency: 18
+  motionBlurStartKmh: 60
+  motionBlurFullKmh: 280
+  motionBlurIntensity: 0.3

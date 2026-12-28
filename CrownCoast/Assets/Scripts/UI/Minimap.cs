@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Redline.Events;
+using Redline.Racing;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,8 +19,17 @@ namespace Redline.UI
         readonly float perMetre, worldSize;
         public readonly Texture2D Texture;
 
-        public Minimap(Transform parent, TMP_FontAsset font, EventManager events)
+        readonly EventManager events;
+        readonly RaceManager races;
+        readonly List<Image> dots = new List<Image>();
+        bool iconsShown = true;
+        /// <summary>Rival dots showing now, for the tests.</summary>
+        public int DotsShown { get; private set; }
+
+        public Minimap(Transform parent, TMP_FontAsset font, EventManager events, RaceManager races = null)
         {
+            this.events = events;
+            this.races = races;
             RoadMap map = events.Map;
             worldSize = map.worldSize;
             perMetre = 2f * Radius / MetresAcross;
@@ -37,6 +47,18 @@ namespace Redline.UI
             foreach (SpeedTrap trap in events.Traps) Icon(trap.transform.position, EventKind.Trap);
             foreach (DriftZone zone in events.Zones) Icon(zone.startGate.transform.position, EventKind.Drift);
             foreach (Sprint sprint in events.Sprints) Icon(sprint.startPoint.position, EventKind.Sprint);
+            if (races != null)
+            {
+                foreach (Transform marker in races.Markers) Flag(marker.position);
+                for (int i = 0; i < 5; i++)
+                {
+                    RectTransform dot = UiKit.Rect("Rival", content, Vector2.zero, Vector2.zero, new Vector2(20f, 20f));
+                    dot.pivot = new Vector2(0.5f, 0.5f);
+                    UiKit.Image(dot, UiKit.Disc, new Color(0.02f, 0.02f, 0.03f));
+                    dots.Add(UiKit.Image(UiKit.Centre("Fill", dot, 0f, 0f, 14f, 14f), UiKit.Disc, Color.white));
+                    dot.gameObject.SetActive(false);
+                }
+            }
 
             // A dark arrow behind the white one outlines it against the roads.
             UiKit.Image(UiKit.Centre("CarEdge", root, 0f, 0f, 62f, 62f), UiKit.Arrow, new Color(0.02f, 0.02f, 0.03f));
@@ -52,6 +74,37 @@ namespace Redline.UI
             icon.pivot = new Vector2(0.5f, 0.5f);
             UiKit.EventIcon(icon, kind);
             icons.Add(icon);
+        }
+
+        /// <summary>A race start: a small chequered square.</summary>
+        void Flag(Vector3 world)
+        {
+            RectTransform icon = UiKit.Rect("RaceStart", content, Vector2.zero, new Vector2(world.x, world.z) * perMetre, new Vector2(24f, 24f));
+            icon.pivot = new Vector2(0.5f, 0.5f);
+            UiKit.Image(icon, null, new Color(0.02f, 0.02f, 0.03f));
+            for (int i = 0; i < 4; i++)
+                UiKit.Image(UiKit.Centre("Square", icon, i % 2 == 0 ? -5f : 5f, i < 2 ? 5f : -5f, 10f, 10f), null,
+                    i == 0 || i == 3 ? UiKit.White : new Color(0.02f, 0.02f, 0.03f));
+            icons.Add(icon);
+        }
+
+        void Rivals()
+        {
+            int used = 0;
+            if (races.Active)
+                foreach (Racer r in races.Racers)
+                {
+                    if (r.isPlayer || !r.active || used >= dots.Count) continue;
+                    var dot = (RectTransform)dots[used].transform.parent;
+                    Vector3 p = r.car.transform.position;
+                    dot.anchoredPosition = new Vector2(p.x, p.z) * perMetre;
+                    dots[used].color = r.colour;
+                    if (!dot.gameObject.activeSelf) dot.gameObject.SetActive(true);
+                    used++;
+                }
+            for (int i = used; i < dots.Count; i++)
+                if (dots[i].transform.parent.gameObject.activeSelf) dots[i].transform.parent.gameObject.SetActive(false);
+            DotsShown = used;
         }
 
         Texture2D Draw(RoadMap map)
@@ -91,7 +144,13 @@ namespace Redline.UI
             content.localRotation = turn;
             content.anchoredPosition = -(Vector2)(turn * new Vector3(car.position.x * perMetre, car.position.z * perMetre, 0f));
             Quaternion upright = Quaternion.Euler(0f, 0f, -yaw);
+            if (iconsShown == events.Suspended)   // other events' icons are hidden in a race
+            {
+                iconsShown = !events.Suspended;
+                foreach (RectTransform icon in icons) icon.gameObject.SetActive(iconsShown);
+            }
             foreach (RectTransform icon in icons) icon.localRotation = upright;
+            if (races != null) Rivals();
             north.anchoredPosition = turn * new Vector3(0f, Radius - 4f, 0f);
         }
     }

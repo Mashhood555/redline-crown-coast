@@ -131,7 +131,7 @@ namespace Redline.Dev
             Check("pause stops time and sound", menu.Page == MenuPage.Pause && Time.time == time && AudioListener.pause,
                 $"page {menu.Page}, {F(Time.time - time)} s passed, audio paused {AudioListener.pause}");
             yield return Shot("build_pause.png");
-            for (int i = 0; i < 3; i++) yield return Press(GamepadButton.DpadDown);
+            for (int i = 0; i < 4; i++) yield return Press(GamepadButton.DpadDown);   // past Races
             yield return Press(GamepadButton.South);
             yield return Press(GamepadButton.DpadLeft);
             yield return Press(GamepadButton.DpadDown);

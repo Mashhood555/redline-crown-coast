@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Redline.Events;
+using Redline.Racing;
 using Redline.Vehicle;
 using TMPro;
 using UnityEngine;
@@ -11,7 +12,7 @@ using UnityEngine.UI;
 
 namespace Redline.UI
 {
-    public enum MenuPage { None, Main, Pause, Events, Settings, Controls, Credits, ConfirmReset }
+    public enum MenuPage { None, Main, Pause, Events, Settings, Controls, Credits, ConfirmReset, Races, Result }
 
     /// <summary>
     /// Main menu, pause menu and their pages, built in code in the HUD's style. While a page is open no input
@@ -30,6 +31,12 @@ namespace Redline.UI
         [SerializeField] TMP_FontAsset font;
         [Tooltip("A copy of ASSET_CREDITS.md, made by REDLINE/Build Events.")]
         [SerializeField] TextAsset credits;
+        [SerializeField] RaceManager races;
+
+        int raceRoute, shownResults;
+        RaceMode raceMode;
+        Difficulty raceDifficulty = Difficulty.Normal;
+        Texture2D[] routeMaps;
 
         VehicleController car;
         VehicleInput input;
@@ -73,6 +80,11 @@ namespace Redline.UI
             }
             pause.Enable();
             back.Enable();
+            if (races != null)
+            {
+                races.ResultReady += ShowResult;
+                races.Requested += ShowRaces;
+            }
             // A script reload in Play Mode drops the buttons' click handlers: build the open page again.
             if (started && IsOpen) Open(Page);
         }
@@ -81,12 +93,19 @@ namespace Redline.UI
         {
             pause.Disable();
             back.Disable();
+            if (races != null)
+            {
+                races.ResultReady -= ShowResult;
+                races.Requested -= ShowRaces;
+            }
         }
 
         void OnDestroy()
         {
             pause?.Dispose();
             back?.Dispose();
+            if (routeMaps != null)
+                foreach (Texture2D map in routeMaps) if (map != null) Destroy(map);
             Time.timeScale = 1f;
             AudioListener.pause = false;
             Cursor.lockState = CursorLockMode.None;
@@ -137,7 +156,7 @@ namespace Redline.UI
 
         public void Open(MenuPage page)
         {
-            if (page == MenuPage.Main || page == MenuPage.Pause) root = page;
+            if (page == MenuPage.Main || page == MenuPage.Pause || page == MenuPage.Result) root = page;
             Page = page;
             bool paused = root == MenuPage.Pause;
             Time.timeScale = paused ? 0f : 1f;
@@ -172,6 +191,7 @@ namespace Redline.UI
         {
             if (Page == MenuPage.Pause) Close();
             else if (Page == MenuPage.ConfirmReset) Open(MenuPage.Settings);
+            else if (Page == MenuPage.Result) Continue();
             else if (Page != MenuPage.Main) Open(root);
         }
 
@@ -183,6 +203,14 @@ namespace Redline.UI
                 if (pause.WasPressedThisFrame()) Open(MenuPage.Pause);
                 return;
             }
+            // Rivals still on the road come in while the result list is up.
+            if (Page == MenuPage.Result && shownResults != races.ResultsVersion)
+            {
+                EventSystem current = EventSystem.current;
+                bool second = current != null && selectables.Count > 1 && current.currentSelectedGameObject == selectables[1].gameObject;
+                Show(MenuPage.Result, second ? 1 : 0);
+            }
+
             // Escape is bound to both, so one press is handled once.
             if (back.WasPressedThisFrame()) Back();
             else if (Page == MenuPage.Pause && pause.WasPressedThisFrame()) Close();
@@ -212,8 +240,43 @@ namespace Redline.UI
 
         // ---------------------------------------------------------------- actions
 
+        /// <summary>A marker in the world opens the Races page on its route.</summary>
+        void ShowRaces(int route)
+        {
+            raceRoute = route;
+            Open(MenuPage.Pause);
+            Open(MenuPage.Races);
+        }
+
+        void ShowResult() => Open(MenuPage.Result);
+
+        public void StartRace(int route, RaceMode mode, Difficulty difficulty)
+        {
+            races.Begin(route, mode, difficulty);
+            Close();
+        }
+
+        void RestartRace()
+        {
+            races.Restart();
+            Close();
+        }
+
+        /// <summary>Leaves the race where the car is.</summary>
+        public void Continue()
+        {
+            races.Quit();
+            Close();
+        }
+
+        void EndRace()
+        {
+            if (races != null) races.Quit();
+        }
+
         public void GoToStart()
         {
+            EndRace();
             events.Abandon();
             car.Teleport(startPosition, startRotation);
             Close();
@@ -222,6 +285,7 @@ namespace Redline.UI
         /// <summary>Puts the car on the road 150 m before an event, facing it.</summary>
         public void GoThere(float eventS)
         {
+            EndRace();
             events.Abandon();
             float s = eventS - GoThereRunUp;
             car.Teleport(events.Map.At(s) + Vector3.up * 0.1f, Quaternion.LookRotation(events.Map.Direction(s)));
@@ -230,6 +294,7 @@ namespace Redline.UI
 
         void ToMainMenu()
         {
+            EndRace();
             events.Abandon();
             car.Teleport(startPosition, startRotation);
             Open(MenuPage.Main);
@@ -286,6 +351,8 @@ namespace Redline.UI
                 case MenuPage.Controls: ControlsPage(); break;
                 case MenuPage.Credits: CreditsPage(); break;
                 case MenuPage.ConfirmReset: ConfirmPage(); break;
+                case MenuPage.Races: RacesPage(); break;
+                case MenuPage.Result: ResultPage(); break;
             }
             if (selectables.Count == 0) return;
             GameObject first = selectables[Mathf.Clamp(select, 0, selectables.Count - 1)].gameObject;
@@ -301,16 +368,22 @@ namespace Redline.UI
             var sub = UiKit.Text(UiKit.Centre("Subtitle", column, 0f, 256f, 500f, 50f), font, 36f, UiKit.Red);
             sub.text = "CROWN COAST";
             sub.characterSpacing = 12f;
-            Stack(column, 150f, ("Drive", Close), ("Events", () => Open(MenuPage.Events)), ("Settings", () => Open(MenuPage.Settings)),
+            Stack(column, 150f, ("Drive", Close), ("Events", () => Open(MenuPage.Events)), ("Races", () => Open(MenuPage.Races)),
+                ("Settings", () => Open(MenuPage.Settings)),
                 ("Controls", () => Open(MenuPage.Controls)), ("Credits", () => Open(MenuPage.Credits)), ("Quit", Quit));
         }
 
         void PausePage()
         {
-            RectTransform panel = Panel("PAUSED", 560f, 800f);
-            Stack(panel, 250f, ("Resume", Close), ("Go to start", GoToStart), ("Events", () => Open(MenuPage.Events)),
-                ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
-                ("Main menu", ToMainMenu), ("Quit", Quit));
+            RectTransform panel = Panel("PAUSED", 560f, 880f);
+            if (races != null && races.Active)
+                Stack(panel, 290f, ("Resume", Close), ("Restart race", RestartRace), ("Quit race", Continue),
+                    ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
+                    ("Main menu", ToMainMenu), ("Quit", Quit));
+            else
+                Stack(panel, 290f, ("Resume", Close), ("Go to start", GoToStart), ("Events", () => Open(MenuPage.Events)),
+                    ("Races", () => Open(MenuPage.Races)), ("Settings", () => Open(MenuPage.Settings)),
+                    ("Controls", () => Open(MenuPage.Controls)), ("Main menu", ToMainMenu), ("Quit", Quit));
         }
 
         void Stack(Transform parent, float top, params (string label, Action action)[] buttons)
@@ -462,6 +535,130 @@ namespace Redline.UI
                 lines.Add(line);
             }
             return string.Join("\n", lines);
+        }
+
+        // ---------------------------------------------------------------- races
+
+        void RacesPage()
+        {
+            RectTransform panel = Panel("RACES", 1280f, 900f);
+            RaceRouteData route = races.Routes[raceRoute];
+            if (!route.allowsElimination) raceMode = RaceMode.Race;
+
+            if (routeMaps == null) routeMaps = new Texture2D[races.Routes.Count];
+            if (routeMaps[raceRoute] == null) routeMaps[raceRoute] = RouteMap(events.Map, route);
+            var map = UiKit.Centre("Map", panel, 300f, -10f, 600f, 600f).gameObject.AddComponent<RawImage>();
+            map.texture = routeMaps[raceRoute];
+            map.raycastTarget = false;
+
+            Choice(panel, 0, 240f, "Route", route.title, () => raceRoute = (raceRoute + 1) % races.Routes.Count);
+            Choice(panel, 1, 150f, "Mode", raceMode.ToString(), () =>
+            {
+                if (route.allowsElimination) raceMode = raceMode == RaceMode.Race ? RaceMode.Elimination : RaceMode.Race;
+            });
+            Choice(panel, 2, 60f, "Difficulty", raceDifficulty.ToString(), () => raceDifficulty = (Difficulty)(((int)raceDifficulty + 1) % 3));
+
+            string distance = raceMode == RaceMode.Elimination ? $"last car out every {RaceManager.EliminationSeconds:F0} s"
+                : route.laps > 1 ? $"{route.laps} laps of {route.lapLength / 1000f:F1} km" : $"{route.lapLength / 1000f:F1} km";
+            UiKit.Text(UiKit.Centre("Distance", panel, -320f, -30f, 520f, 36f), font, 24f, UiKit.White).text = distance + "  ·  6 cars";
+            SaveData.RaceRecord best = events.Records.GetRace(RaceManager.RecordId(route, raceMode, raceDifficulty));
+            UiKit.Text(UiKit.Centre("BestLabel", panel, -320f, -100f, 520f, 30f), font, 22f, UiKit.Red).text = "BEST RESULT";
+            UiKit.Text(UiKit.Centre("Best", panel, -320f, -145f, 520f, 44f), font, 34f, UiKit.White).text =
+                best == null ? "-" : $"{Ordinal(best.position)}  ·  {EventManager.FormatTime(best.time)}";
+            if (best != null)
+                UiKit.Image(UiKit.Centre("Medal", panel, -320f, -195f, 34f, 34f), UiKit.Disc,
+                    UiKit.Medals[best.position <= 3 ? 4 - best.position : 0]);
+
+            Button(panel, "Start", -320f, -270f, 420f, 76f, () => StartRace(raceRoute, raceMode, raceDifficulty));
+            BackButton(panel);
+        }
+
+        void Choice(RectTransform panel, int index, float y, string label, string value, Action next)
+        {
+            UiKit.Text(UiKit.Centre(label + "Label", panel, -480f, y, 200f, 40f), font, 26f, UiKit.White, TextAlignmentOptions.Left).text = label;
+            Button(panel, value, -240f, y, 320f, 64f, () =>
+            {
+                next();
+                Show(MenuPage.Races, index);
+            });
+            selectables[selectables.Count - 1].name = label;
+        }
+
+        /// <summary>The roads in grey with the route in red and its start in white, framed on the route.</summary>
+        static Texture2D RouteMap(RoadMap map, RaceRouteData route)
+        {
+            const int size = 512;
+            var bounds = new Bounds(route.centre[0], Vector3.zero);
+            foreach (Vector3 p in route.centre) bounds.Encapsulate(p);
+            float span = Mathf.Max(bounds.size.x, bounds.size.z) * 1.15f;
+            Vector2 origin = new Vector2(bounds.center.x - span * 0.5f, bounds.center.z - span * 0.5f);
+            float scale = size / span;
+            var pixels = new Color32[size * size];
+            var back = new Color32(14, 17, 22, 220);
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = back;
+
+            void Dot(Vector3 world, float radius, Color32 colour)
+            {
+                float cx = (world.x - origin.x) * scale, cy = (world.z - origin.y) * scale;
+                for (int y = (int)(cy - radius); y <= cy + radius; y++)
+                    for (int x = (int)(cx - radius); x <= cx + radius; x++)
+                        if (x >= 0 && y >= 0 && x < size && y < size && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius)
+                            pixels[y * size + x] = colour;
+            }
+            void Line(Vector3 a, Vector3 b, float radius, Color32 colour)
+            {
+                int steps = Mathf.CeilToInt(Vector3.Distance(a, b) * scale) + 1;
+                for (int k = 0; k <= steps; k++) Dot(Vector3.Lerp(a, b, k / (float)steps), radius, colour);
+            }
+
+            var grey = new Color32(105, 110, 120, 255);
+            foreach (RoadMap.Road road in map.roads)
+                for (int i = 0; i + 1 < road.points.Length + (road.closed ? 1 : 0); i++)
+                    Line(road.points[i], road.points[(i + 1) % road.points.Length], 2.5f, grey);
+            var red = new Color32(238, 41, 46, 255);
+            float from = route.startS, to = route.closed ? route.Length : route.startS + route.lapLength;
+            for (float s = from; s < to; s += 8f) Line(route.At(s), route.At(Mathf.Min(to, s + 8f)), 5f, red);
+            Dot(route.At(from), 11f, new Color32(250, 250, 250, 255));
+            if (!route.closed) Dot(route.At(to), 11f, new Color32(255, 200, 40, 255));
+
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        static string Ordinal(int n) => n == 1 ? "1st" : n == 2 ? "2nd" : n == 3 ? "3rd" : n + "th";
+
+        void ResultPage()
+        {
+            shownResults = races.ResultsVersion;
+            RectTransform panel = Panel(races.Route.title.ToUpperInvariant(), 900f, 900f);
+            string medal = races.Medal == 3 ? "GOLD MEDAL" : races.Medal == 2 ? "SILVER MEDAL"
+                : races.Medal == 1 ? "BRONZE MEDAL" : "NO MEDAL";
+            UiKit.Text(UiKit.Centre("Mode", panel, 0f, 312f, 800f, 30f), font, 22f, UiKit.Red).text =
+                $"{races.Mode}  ·  {races.Difficulty}".ToUpperInvariant();
+            UiKit.Text(UiKit.Centre("Place", panel, 0f, 254f, 800f, 70f), font, 62f, UiKit.White).text =
+                $"{Ordinal(races.PlayerPosition)} PLACE";
+            UiKit.Image(UiKit.Centre("Medal", panel, -170f, 196f, 36f, 36f), UiKit.Disc, UiKit.Medals[races.Medal]);
+            UiKit.Text(UiKit.Centre("MedalName", panel, 30f, 196f, 340f, 34f), font, 26f, UiKit.White, TextAlignmentOptions.Left).text =
+                races.NewRecord ? medal + "  ·  NEW BEST" : medal;
+
+            var order = races.Standings;
+            for (int i = 0; i < order.Count; i++)
+            {
+                Racer r = order[i];
+                float y = 126f - i * 58f;
+                RectTransform row = UiKit.Centre("Row" + i, panel, 0f, y, 780f, 50f);
+                UiKit.Image(row, UiKit.Rounded, new Color(1f, 1f, 1f, r.isPlayer ? 0.18f : 0.05f));
+                UiKit.Text(UiKit.Centre("Place", row, -345f, 0f, 70f, 36f), font, 26f, UiKit.White).text = (i + 1).ToString();
+                UiKit.Image(UiKit.Centre("Dot", row, -280f, 0f, 22f, 22f), UiKit.Disc, r.colour);
+                UiKit.Text(UiKit.Centre("Name", row, -110f, 0f, 290f, 36f), font, 26f, UiKit.White, TextAlignmentOptions.Left).text = r.name;
+                UiKit.Text(UiKit.Centre("Time", row, 210f, 0f, 320f, 36f), font, 26f, UiKit.White, TextAlignmentOptions.Right).text =
+                    r.finished ? EventManager.FormatTime(r.finishTime)
+                    : r.eliminated ? "out at " + EventManager.FormatTime(r.eliminatedAt) : "still racing";
+            }
+            Button(panel, "Retry", -170f, -360f, 300f, 66f, RestartRace);
+            Button(panel, "Continue", 170f, -360f, 300f, 66f, Continue);
         }
 
         // ---------------------------------------------------------------- widgets

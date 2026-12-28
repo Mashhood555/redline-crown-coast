@@ -28,7 +28,7 @@ namespace Redline.Events
     /// <summary>Personal bests, stars and medals in a versioned JSON file. A bad file never stops the game.</summary>
     public class SaveData
     {
-        public const int Version = 1;
+        public const int Version = 2;   // 2 adds race results; version 1 files load unchanged
         public const string FileName = "redline_records.json";
 
         [Serializable]
@@ -40,12 +40,22 @@ namespace Redline.Events
             public float[] splits; // sprints: time at each checkpoint of the best run
         }
 
+        /// <summary>Best race result for one route, mode and difficulty.</summary>
+        [Serializable]
+        public class RaceRecord
+        {
+            public string id;
+            public int position;
+            public float time;     // finish time, or how long the player lasted in an elimination
+        }
+
         [Serializable]
         class Contents
         {
             public int version;
             public List<Record> records = new List<Record>();
             public GameSettings settings = new GameSettings();
+            public List<RaceRecord> races = new List<RaceRecord>();
         }
 
         Contents contents = new Contents { version = Version };
@@ -100,7 +110,23 @@ namespace Redline.Events
         public void ResetProgress()
         {
             contents.records.Clear();
+            contents.races?.Clear();
             Write();
+        }
+
+        public RaceRecord GetRace(string id) => contents.races?.Find(r => r.id == id);
+
+        /// <summary>Keeps the better place, then the shorter time. True if this is the new best.</summary>
+        public bool SubmitRace(string id, int position, float time)
+        {
+            if (contents.races == null) contents.races = new List<RaceRecord>();
+            RaceRecord record = GetRace(id);
+            if (record != null && (position > record.position || (position == record.position && time >= record.time))) return false;
+            if (record == null) contents.races.Add(record = new RaceRecord { id = id });
+            record.position = position;
+            record.time = time;
+            Write();
+            return true;
         }
 
         public Record Get(string id) => contents.records.Find(r => r.id == id);
