@@ -9,12 +9,13 @@ namespace Redline.Vehicle
     /// </summary>
     public class SkidmarkRenderer : MonoBehaviour
     {
-        const int MaxSections = 2000;
         const float BreakDistance = 2f;   // a bigger jump is a teleport, not a skid
 
         [SerializeField] VehicleController vehicle;
         [SerializeField] WheelCollider[] wheels = new WheelCollider[4];   // FL, FR, RL, RR
         [SerializeField] Material material;
+        [Tooltip("Sections kept; the oldest mark is overwritten first.")]
+        [SerializeField] int maxSections = 2000;
 
         struct Trail
         {
@@ -39,10 +40,10 @@ namespace Redline.Vehicle
 
         void Awake()
         {
-            vertices = new Vector3[MaxSections * 4];
-            colors = new Color32[MaxSections * 4];
-            var triangles = new int[MaxSections * 6];
-            for (int i = 0; i < MaxSections; i++)
+            vertices = new Vector3[maxSections * 4];
+            colors = new Color32[maxSections * 4];
+            var triangles = new int[maxSections * 6];
+            for (int i = 0; i < maxSections; i++)
             {
                 int v = i * 4, t = i * 6;
                 triangles[t] = v; triangles[t + 1] = v + 2; triangles[t + 2] = v + 1;
@@ -63,6 +64,22 @@ namespace Redline.Vehicle
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+        }
+
+        public int MaxSections => maxSections;
+
+        /// <summary>Wipes every mark: for a car that is put away.</summary>
+        public void Clear()
+        {
+            for (int i = 0; i < trails.Length; i++) { trails[i].active = false; intensities[i] = 0f; }
+            if (mesh == null) return;
+            System.Array.Clear(vertices, 0, vertices.Length);
+            System.Array.Clear(colors, 0, colors.Length);
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            next = 0;
+            dirty = false;
+            SectionsWritten = 0;
         }
 
         void OnDestroy()
@@ -132,7 +149,7 @@ namespace Redline.Vehicle
             int v = next * 4;
             vertices[v] = l0; vertices[v + 1] = r0; vertices[v + 2] = l1; vertices[v + 3] = r1;
             colors[v] = c0; colors[v + 1] = c0; colors[v + 2] = c1; colors[v + 3] = c1;
-            next = (next + 1) % MaxSections;
+            next = (next + 1) % maxSections;
             SectionsWritten++;
             dirty = true;
         }

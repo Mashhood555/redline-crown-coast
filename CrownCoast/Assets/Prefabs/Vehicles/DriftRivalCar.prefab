@@ -1,0 +1,193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &5537205586251518037
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1366672577285405268, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_Stiffness
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 1366672577285405268, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_AsymptoteValue
+      value: 0.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 1489992935504342735, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_Stiffness
+      value: 1.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 1489992935504342735, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_AsymptoteValue
+      value: 0.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 3751360668039066095, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_Stiffness
+      value: 1.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 3751360668039066095, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_AsymptoteValue
+      value: 0.82
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5750207435120873944, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_Name
+      value: DriftRivalCar
+      objectReference: {fileID: 0}
+    - target: {fileID: 8426158644626313020, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: config
+      value: 
+      objectReference: {fileID: 11400000, guid: c8e4ef9cd86134ae5b10a7974443aaa2, type: 2}
+    - target: {fileID: 8652548343214067306, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_Stiffness
+      value: 1.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 8652548343214067306, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_SidewaysFriction.m_AsymptoteValue
+      value: 0.82
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 271791191967788416}
+    - targetCorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3180175068445267650}
+  m_SourcePrefab: {fileID: 100100000, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+--- !u!1 &1422880644788562533 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &271791191967788416
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422880644788562533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3f72c67d5fc0429d82cd36d65074c73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Racing.DriftDriver
+  car: {fileID: 4050883962898046825}
+  input: {fileID: 8777828260752327201}
+  SpeedScale: 1
+  AngleScale: 1
+  ThrottleScale: 1
+  Pace: 1
+  SpeedCap: 100
+  Park: 0
+  Partner: {fileID: 0}
+--- !u!114 &3180175068445267650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422880644788562533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c40bd5379d12a40b6aedf755805a3e86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.SkidmarkRenderer
+  vehicle: {fileID: 4050883962898046825}
+  wheels:
+  - {fileID: 6786782060121532929}
+  - {fileID: 6374176264919940762}
+  - {fileID: 3804448750437391935}
+  - {fileID: 8707597189679129018}
+  material: {fileID: 2100000, guid: f7b1218f1ba5c4764a3c4ea3c82a5e60, type: 2}
+  maxSections: 700
+--- !u!146 &3804448750437391935 stripped
+WheelCollider:
+  m_CorrespondingSourceObject: {fileID: 8652548343214067306, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4050883962898046825 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8426158644626313020, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422880644788562533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71279b586461f4307997149875604842, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.VehicleController
+--- !u!146 &6374176264919940762 stripped
+WheelCollider:
+  m_CorrespondingSourceObject: {fileID: 1489992935504342735, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!146 &6786782060121532929 stripped
+WheelCollider:
+  m_CorrespondingSourceObject: {fileID: 1366672577285405268, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!146 &8707597189679129018 stripped
+WheelCollider:
+  m_CorrespondingSourceObject: {fileID: 3751360668039066095, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8777828260752327201 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3821593933823316596, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 5537205586251518037}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422880644788562533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3c73e8d19bc84ba4a02ac84be586ae8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.VehicleInput

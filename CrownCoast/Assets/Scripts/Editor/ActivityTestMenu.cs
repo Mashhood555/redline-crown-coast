@@ -19,9 +19,6 @@ namespace Redline.EditorTools
         [MenuItem("REDLINE/Run Police and Drift Tests")]
         public static void Test() => Start(SessionState.GetString(Sections, ""));
 
-        [MenuItem("REDLINE/Measure Drift Scores")]
-        public static void Measure() => Start("measure");
-
         static void Start(string mode)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogError("[ActivityTests] Stop Play Mode first."); return; }

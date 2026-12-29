@@ -10,7 +10,7 @@ namespace Redline.UI
     {
         readonly DriftEventManager drift;
         readonly GameObject board, ranks;
-        readonly TextMeshProUGUI total, current, time, countdown, warning;
+        readonly TextMeshProUGUI total, current, time, countdown, warning, tandem;
         readonly TextMeshProUGUI[] names = new TextMeshProUGUI[6], scores = new TextMeshProUGUI[6];
         readonly Image[] rows = new Image[6], dots = new Image[6];
         float refresh, goLeft;
@@ -19,6 +19,7 @@ namespace Redline.UI
         public bool Visible => board.activeSelf;
         public bool RankingVisible => ranks.activeSelf;
         public string TotalText => total.text;
+        public bool TandemVisible => tandem.gameObject.activeSelf;
 
         public DriftHud(RectTransform safe, TMP_FontAsset font, DriftEventManager drift)
         {
@@ -32,7 +33,7 @@ namespace Redline.UI
 
             RectTransform r = UiKit.Rect("DriftRanking", safe, new Vector2(1f, 1f), new Vector2(-40f, -28f), new Vector2(340f, 320f));
             UiKit.Image(r, UiKit.Rounded, UiKit.Panel);
-            UiKit.Text(UiKit.Centre("Heading", r, 0f, 132f, 320f, 30f), font, 22f, UiKit.Red).text = "SCORES TO BEAT";
+            UiKit.Text(UiKit.Centre("Heading", r, 0f, 132f, 320f, 30f), font, 22f, UiKit.Red).text = "LIVE SCORES";
             for (int i = 0; i < 6; i++)
             {
                 RectTransform row = UiKit.Centre("Row" + i, r, 0f, 88f - i * 44f, 310f, 38f);
@@ -45,8 +46,11 @@ namespace Redline.UI
 
             warning = UiKit.Text(UiKit.Rect("DriftWarning", safe, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(900f, 56f)),
                 font, 46f, UiKit.Red);
+            tandem = UiKit.Text(UiKit.Rect("DriftTandem", safe, new Vector2(0.5f, 0f), new Vector2(0f, 250f), new Vector2(900f, 80f)),
+                font, 58f, new Color(0.25f, 1f, 0.45f));
+            tandem.text = "TANDEM  x1.5";
             countdown = UiKit.Text(UiKit.Centre("DriftCountdown", safe, 0f, 120f, 700f, 220f), font, 180f, UiKit.White);
-            foreach (TextMeshProUGUI t in new[] { warning, countdown })
+            foreach (TextMeshProUGUI t in new[] { warning, countdown, tandem })
             {
                 t.outlineWidth = 0.2f;
                 t.outlineColor = new Color32(20, 20, 20, 255);
@@ -60,16 +64,16 @@ namespace Redline.UI
         {
             DriftState state = drift.State;
             bool on = state != DriftState.Idle;
-            bool battle = on && drift.Kind == DriftKind.Battle;
             if (board.activeSelf != on) { board.SetActive(on); refresh = 0f; }
-            if (ranks.activeSelf != battle) ranks.SetActive(battle);
+            if (ranks.activeSelf != on) ranks.SetActive(on);
+            bool together = state == DriftState.Running && drift.TandemActive;
+            if (tandem.gameObject.activeSelf != together) tandem.gameObject.SetActive(together);
             TickCountdown(state, dt);
             bool missed = state == DriftState.Running && drift.Missed;
-            if (warning.gameObject.activeSelf != missed)
-            {
-                warning.gameObject.SetActive(missed);
-                warning.text = "OFF ROUTE - GO BACK";
-            }
+            bool waiting = state == DriftState.Waiting;
+            if (warning.gameObject.activeSelf != (missed || waiting)) warning.gameObject.SetActive(missed || waiting);
+            string message = waiting ? "WAITING FOR THE RIVALS" : "OFF ROUTE - GO BACK";
+            if ((missed || waiting) && warning.text != message) warning.text = message;
             if (!on || (refresh -= dt) > 0f) return;
             refresh = 0.1f;     // ten times a second: no garbage every frame
 
@@ -79,9 +83,11 @@ namespace Redline.UI
             float held = drift.Scorer.Current;
             if (held > 0f) current.SetText("+{0}   x{1:1}", (float)Mathf.RoundToInt(held), (float)drift.Scorer.Multiplier);
             else current.SetText("DRIFT!");
-            if (!battle) return;
             for (int i = 0; i < 6; i++)
             {
+                GameObject row = rows[i].gameObject;
+                if (row.activeSelf != i < drift.Entries) row.SetActive(i < drift.Entries);
+                if (i >= drift.Entries) continue;
                 DriftEntry e = drift.Ranking[i];
                 if (names[i].text != e.name) { names[i].text = e.name; dots[i].color = e.colour; }
                 rows[i].color = new Color(1f, 1f, 1f, e.isPlayer ? 0.2f : 0.05f);
@@ -97,6 +103,11 @@ namespace Redline.UI
                 if (now != shownCount) countdown.SetText("{0}", shownCount = now);
                 countdown.gameObject.SetActive(true);
                 goLeft = 0f;
+                return;
+            }
+            if (state == DriftState.Waiting)
+            {
+                countdown.gameObject.SetActive(false);
                 return;
             }
             if (shownCount > 0 && state == DriftState.Running)

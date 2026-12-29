@@ -78,6 +78,7 @@ namespace Redline.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
+            DriftSetup.Build();
             Debug.Log($"[Activities] Built: descent {list[1].route.lapLength:F0} m, city {city.lapLength:F0} m");
         }
 

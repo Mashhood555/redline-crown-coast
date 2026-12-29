@@ -15,20 +15,10 @@ MonoBehaviour:
   id: city
   title: City Circuit
   route: {fileID: 11400000, guid: 9da03912fbe0342939fc6a359c424128, type: 2}
+  drivers: {fileID: 11400000, guid: 3dcc8c143d527481fae9ec4061310929, type: 2}
   barriers: 1
   timeLimit: 130
-  referenceTime: 93
   stars:
-  - 200
-  - 400
-  - 600
-  targets:
-  - 300
-  - 500
-  - 700
-  rivalShare:
-  - 1.08
-  - 1
-  - 0.94
-  - 0.82
-  - 1.15
+  - 2000
+  - 3600
+  - 5600

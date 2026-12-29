@@ -7,7 +7,8 @@ namespace Redline.Events
     {
         public const float Shoulder = 1.5f;            // metres of shoulder before the drift is lost
 
-        public static void Step(DriftScorer scorer, Vehicle.VehicleController car, float dt, bool hit, bool offRoad)
+        public static void Step(DriftScorer scorer, Vehicle.VehicleController car, float dt, bool hit, bool offRoad,
+                                float bonus = 1f)
         {
             int grass = 0, ground = 0;
             for (int i = 0; i < 4; i++)
@@ -16,7 +17,7 @@ namespace Redline.Events
                 if (car.WheelGrass(i) > 0.5f) grass++;
             }
             if (hit || grass >= 2) scorer.Lose();
-            scorer.Tick(dt, car.DriftAngle, car.SpeedKmh, ground >= 2 && grass == 0 && !offRoad);
+            scorer.Tick(dt, car.DriftAngle, car.SpeedKmh, ground >= 2 && grass == 0 && !offRoad, bonus);
         }
     }
 
@@ -43,7 +44,7 @@ namespace Redline.Events
         }
 
         /// <summary>One physics step. onAsphalt means the car is on the ground and on the road.</summary>
-        public void Tick(float dt, float angle, float speedKmh, bool onAsphalt)
+        public void Tick(float dt, float angle, float speedKmh, bool onAsphalt, float bonus = 1f)
         {
             if (onAsphalt && speedKmh > MinSpeedKmh && angle > MinAngle && angle < 120f)
             {
@@ -51,7 +52,7 @@ namespace Redline.Events
                 grace = Grace;
                 Multiplier = Mathf.Min(MaxMultiplier, 1f + chain / SecondsPerStep);
                 BestMultiplier = Mathf.Max(BestMultiplier, Multiplier);
-                Current += Mathf.Min(angle, MaxAngle) * speedKmh * 0.1f * Multiplier * dt;
+                Current += Mathf.Min(angle, MaxAngle) * speedKmh * 0.1f * Multiplier * bonus * dt;
             }
             else if (Current > 0f)
             {

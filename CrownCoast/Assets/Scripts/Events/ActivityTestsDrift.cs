@@ -10,8 +10,6 @@ namespace Redline.Events
 {
     public partial class ActivityTestRunner
     {
-        static readonly float[] AutoCruise = { 22f, 20f }, AutoCorner = { 35f, 15f }, AutoFloor = { 17f, 0f };
-
         IEnumerator DriftTests()
         {
             DriftEventData mountain = drift.Events[1];
@@ -24,7 +22,7 @@ namespace Redline.Events
                 && b < mountain.route.startS + mountain.route.lapLength);
 
             for (int route = 0; route < 2; route++)
-                foreach (DriftKind kind in new[] { DriftKind.Run, DriftKind.Battle })
+                foreach (DriftKind kind in new[] { DriftKind.Tandem, DriftKind.Battle })
                     yield return DriftEvent(route, kind);
             yield return DriftRulesAndControls();
         }
@@ -35,43 +33,40 @@ namespace Redline.Events
             bool ready = false;
             void Ready() => ready = true;
             drift.ResultReady += Ready;
+            drift.AutoDrive = true;
             menu.StartDrift(route, kind, Difficulty.Normal);
             string title = $"{drift.Data.title} {kind}";
             Vector3 grid = car.Body.position;
             float countdown = 0f;
             while (drift.State == DriftState.Countdown && countdown < 2.5f) { yield return step; countdown += Time.fixedDeltaTime; }
             float held = Vector3.Distance(grid, car.Body.position);
+            while (drift.State == DriftState.Countdown) yield return step;      // the rest of the countdown
 
             int ticks = 0, unsorted = 0, hudMissing = 0, timerWrong = 0;
-            float midRival = -1f, lastLeft = float.MaxValue;
-            stuckResets = 0;
-            yield return DriftDrive(AutoCruise[route], AutoCorner[route], AutoFloor[route], () =>
+            float lastLeft = float.MaxValue, midRival = -1f;
+            while (drift.State == DriftState.Running || drift.State == DriftState.Waiting)
             {
                 if (drift.TimeLeft > lastLeft + 0.001f) timerWrong++;
                 lastLeft = drift.TimeLeft;
                 for (int i = 1; i < drift.Entries; i++)
                     if (drift.Ranking[i - 1].score < drift.Ranking[i].score) unsorted++;
-                if (++ticks % 50 == 0 && (!hud.Drift.Visible || hud.Drift.RankingVisible != (kind == DriftKind.Battle))) hudMissing++;
-                if (midRival < 0f && drift.RunTime > drift.Data.referenceTime * 0.5f && kind == DriftKind.Battle)
-                    midRival = drift.Ranking.First(e => !e.isPlayer).score;
-            });
-            float total = drift.Total, time = drift.RunTime;
+                if (++ticks % 50 == 0 && (!hud.Drift.Visible || !hud.Drift.RankingVisible)) hudMissing++;
+                if (midRival < 0f && drift.RunTime > 40f) midRival = drift.Field[1].score;
+                yield return step;
+            }
+            float total = drift.Total, time = drift.Field[0].run.Time;
             Result($"{title}: countdown", "car held", $"moved {F(held, 2)} m", held < 0.3f);
             Result($"{title}: scores and reaches the finish", "points > 0, finish before the time limit",
-                $"{F(total, 0)} pts, {T(time)} of {F(drift.Data.timeLimit, 0)} s, finish {drift.ReachedFinish}, stuck resets {stuckResets}",
+                $"{F(total, 0)} pts, {T(time)} of {F(drift.Data.timeLimit, 0)} s, finish {drift.ReachedFinish}, rivals put back {drift.RivalResets}",
                 total > 0f && drift.ReachedFinish);
-            Result($"{title}: timer and HUD", "counts down, HUD shown", $"timer errors {timerWrong}, HUD missing {hudMissing}",
+            Result($"{title}: timer and HUD", "counts down, HUD and ranking shown", $"timer errors {timerWrong}, HUD missing {hudMissing}",
                 timerWrong == 0 && hudMissing == 0);
-            if (kind == DriftKind.Battle)
-            {
-                string[] names = drift.Ranking.Select(e => e.name).OrderBy(n => n).ToArray();
-                bool targets = drift.Ranking.All(e => e.isPlayer || e.score == e.target);
-                float finalMid = drift.Ranking.First(e => !e.isPlayer).score;
-                Result($"{title}: ranking", "you + 5 named rivals, sorted, scores build up to their targets",
-                    $"{string.Join(", ", drift.Ranking.Select(e => $"{e.name} {e.score:F0}"))}; place {drift.Position}, unsorted {unsorted}, " +
-                    $"a rival at half time {F(midRival, 0)}",
-                    names.Distinct().Count() == 6 && unsorted == 0 && targets && midRival > 0f && midRival < finalMid * 1.3f);
-            }
+            string[] names = drift.Ranking.Take(drift.Entries).Select(e => e.name).ToArray();
+            float live = drift.Field[1].score;
+            Result($"{title}: ranking", "all cars named once, sorted, rival scores live",
+                $"{string.Join(", ", drift.Ranking.Take(drift.Entries).Select(e => $"{e.name} {e.score:F0}"))}; place {drift.Position}, " +
+                $"unsorted {unsorted}, first rival at 40 s {F(midRival, 0)}",
+                names.Distinct().Count() == (kind == DriftKind.Battle ? 6 : 2) && unsorted == 0 && midRival >= 0f && live > midRival);
             for (float until = Time.realtimeSinceStartup + 20f; !ready && Time.realtimeSinceStartup < until;) yield return step;
             drift.ResultReady -= Ready;
             yield return null;
@@ -86,6 +81,7 @@ namespace Redline.Events
             yield return step;
             bool retried = drift.State == DriftState.Countdown && drift.Total == 0f && menu.Page == MenuPage.None;
             drift.Quit();
+            drift.AutoDrive = false;
             yield return step;
             Result($"{title}: Retry, then quit", "countdown again, then free roam", $"retried {retried}, state {drift.State}, locked {input.Locked}",
                 retried && drift.State == DriftState.Idle && !input.Locked && !events.Suspended && !input.OverrideActive);
@@ -96,14 +92,14 @@ namespace Redline.Events
             DriftEventData city = drift.Events[0];
             float limit = city.timeLimit;
             city.timeLimit = 6f;
-            menu.StartDrift(0, DriftKind.Run, Difficulty.Normal);
+            menu.StartDrift(0, DriftKind.Tandem, Difficulty.Normal);
             while (drift.State == DriftState.Countdown) yield return step;
             input.SetOverride(1f, 0f, 0f, false);
-            while (drift.State == DriftState.Running) yield return step;
+            while (drift.State != DriftState.Finished) yield return step;
             city.timeLimit = limit;
             Result("Drift: time limit ends the run", "finished at 6 s, not at the line",
-                $"state {drift.State}, {F(drift.RunTime, 2)} s, finish {drift.ReachedFinish}",
-                drift.State == DriftState.Finished && !drift.ReachedFinish && Mathf.Abs(drift.RunTime - 6f) < 0.1f);
+                $"state {drift.State}, {F(drift.Field[0].run.Time, 2)} s, finish {drift.ReachedFinish}",
+                drift.State == DriftState.Finished && !drift.ReachedFinish && Mathf.Abs(drift.Field[0].run.Time - 6f) < 0.1f);
             menu.StartDrift(1, DriftKind.Battle, Difficulty.Hard);
             while (drift.State == DriftState.Countdown) yield return step;
             yield return Steps(1f);
@@ -141,17 +137,20 @@ namespace Redline.Events
             PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "Activity tests 1080p");
             events.UseRecords(TempSave("activity"));
             Time.timeScale = Fast;
-            menu.StartDrift(1, DriftKind.Battle, Difficulty.Normal);     // the descent drifts far more
+            drift.AutoDrive = true;
+            menu.StartDrift(1, DriftKind.Battle, Difficulty.Normal);
             bool shot = false;
-            yield return DriftDrive(AutoCruise[1], AutoCorner[1], AutoFloor[1], () =>
+            while (drift.State != DriftState.Finished)
             {
                 if (!shot && drift.RunTime > 20f && drift.Scorer.Current > 60f)
-                { shot = true; StartCoroutine(Shot("drift_battle.png")); }
-            });
+                { shot = true; yield return Shot("drift_battle.png"); }
+                yield return step;
+            }
             if (!shot) Log("  drift_battle.png: no drift over 60 pts after 20 s");
             yield return Real(3f);
             yield return Shot("drift_result.png");
             drift.Quit();
+            drift.AutoDrive = false;
             menu.Open(MenuPage.Main);
             yield return Real(1f);
             yield return Shot("new_menu.png");

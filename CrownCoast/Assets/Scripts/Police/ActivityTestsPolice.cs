@@ -306,7 +306,7 @@ namespace Redline.Events
             yield return Steps(2f);
             int inSprint = police.Out;
             events.Quit();
-            menu.StartDrift(0, DriftKind.Run, Difficulty.Normal);
+            menu.StartDrift(0, DriftKind.Tandem, Difficulty.Normal);
             yield return Steps(2f);
             int inDrift = police.Out;
             drift.Quit();

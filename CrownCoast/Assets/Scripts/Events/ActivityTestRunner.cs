@@ -15,7 +15,7 @@ namespace Redline.Events
 {
     /// <summary>
     /// Editor only. REDLINE/Run Police and Drift Tests writes ../SourceAssets/Exports/police_tests.txt and leaves
-    /// Play Mode. This part: the frame, a drifting autopilot and the drift events. The police part is in Police.
+    /// Play Mode. This part: the frame, the driving helpers and the drift events. The police part is in Police.
     /// </summary>
     public partial class ActivityTestRunner : MonoBehaviour
     {
@@ -51,12 +51,12 @@ namespace Redline.Events
             car = events.Car;
             input = events.Input;
             exports = Path.GetFullPath(Path.Combine(Application.dataPath, "../../SourceAssets/Exports"));
-            string name = only == "measure" ? "drift_targets.txt" : only.Length == 0 ? "police_tests.txt" : "police_tests_part.txt";
+            string name = only.Length == 0 ? "police_tests.txt" : "police_tests_part.txt";
             file = new StreamWriter(Path.Combine(exports, name)) { AutoFlush = true };
             Application.runInBackground = true;
             Application.logMessageReceived += CountErrors;
             events.UseRecords(TempSave("activity"));
-            StartCoroutine(only == "measure" ? Measure() : RunAll());
+            StartCoroutine(RunAll());
         }
 
         static string TempSave(string name)
@@ -186,105 +186,6 @@ namespace Redline.Events
                 }
             return limit;
         }
-
-        /// <summary>
-        /// Drives the current drift event: before a corner it flicks in with the handbrake, then holds the drift on
-        /// the throttle while steering along the road. Ends when the event leaves the running state.
-        /// </summary>
-        IEnumerator DriftDrive(float cruise, float cornerDegrees, float floor, Action eachStep = null)
-        {
-            RaceRouteData route = drift.Data.route;
-            float[] limit = Limits(route, cruise, floor);     // floor: the drifter carries speed into corners
-            while (drift.State == DriftState.Countdown) yield return step;
-            float s = route.Wrap(route.startS), flickLeft = 0f, cooldown = 0f, side = 0f, stuck = 0f;
-            while (drift.State == DriftState.Running)
-            {
-                s = route.Nearest(car.Body.position, s, 24f, out float lateral);
-                float half = route.HalfWidthAt(s);
-                bool safe = Mathf.Abs(lateral) < half - 1f;
-                float ahead = Vector3.SignedAngle(route.Direction(s + 4f), route.Direction(s + 30f), Vector3.up);
-                cooldown -= Time.fixedDeltaTime;
-                if (flickLeft <= 0f && cooldown <= 0f && safe && !car.IsHoldingDrift
-                    && Mathf.Abs(ahead) > cornerDegrees && car.SpeedKmh > 40f)
-                {
-                    flickLeft = 0.45f;
-                    side = Mathf.Sign(ahead);
-                    cooldown = 2.5f;
-                }
-                float lookahead = Mathf.Clamp(5f + 0.35f * car.Speed, 8f, 32f);
-                float steer = SteerToward(route.At(s + lookahead), lookahead);
-                if (flickLeft > 0f)
-                {
-                    flickLeft -= Time.fixedDeltaTime;
-                    input.SetOverride(1f, 0f, side, true);
-                }
-                else if (car.IsHoldingDrift && safe)
-                    input.SetOverride(car.ForwardSpeed < cruise ? 0.85f : 0.35f, 0f, steer, false);
-                else
-                {
-                    float target = limit[route.Index(Mathf.FloorToInt(route.Wrap(s + car.Speed * 0.3f) / route.spacing))];
-                    float over = car.ForwardSpeed - target;
-                    float brake = over > 1f && car.ForwardSpeed > 4f ? Mathf.Clamp01((over - 1f) * 0.25f) : 0f;
-                    input.SetOverride(brake > 0f ? 0f : Mathf.Clamp01(-over * 0.35f + 0.12f), brake, steer, false);
-                }
-                yield return step;
-                eachStep?.Invoke();
-                stuck = car.Speed > 2f ? 0f : stuck + Time.fixedDeltaTime;
-                if (stuck > 3f)
-                {
-                    // Back on the road, as the reset key and a short reverse would do.
-                    car.Teleport(route.At(s + 8f) + Vector3.up * 0.2f, Quaternion.LookRotation(route.Direction(s + 8f)));
-                    stuck = 0f;
-                    stuckResets++;
-                }
-            }
-        }
-
-        int stuckResets;
-
-        // ---------------------------------------------------------------- calibration
-
-        /// <summary>Drives both routes several ways and sets stars, rival targets and time limit from the best run.</summary>
-        IEnumerator Measure()
-        {
-            Time.timeScale = Fast;
-            yield return step;
-            for (int route = 0; route < drift.Events.Count; route++)
-            {
-                DriftEventData data = drift.Events[route];
-                data.timeLimit = 900f;
-                float best = 0f, time = 0f, cruiseAt = 0f, cornerAt = 0f, floorAt = 0f;
-                // City corners are tight: try carrying more speed into them. The descent's best is known.
-                (float cruise, float corner, float floor)[] tries = route == 0
-                    ? new[] { (22f, 20f, 11f), (22f, 35f, 11f), (22f, 20f, 14f), (22f, 35f, 14f), (26f, 35f, 14f), (22f, 35f, 17f) }
-                    : new[] { (20f, 15f, 0f) };
-                foreach ((float cruise, float corner, float floor) in tries)
-                {
-                    stuckResets = 0;
-                    menu.StartDrift(route, DriftKind.Run, Difficulty.Normal);
-                    yield return DriftDrive(cruise, corner, floor);
-                    Log($"{data.title} cruise {cruise} m/s, corners over {corner}, entry {floor} m/s: {F(drift.Total, 0)} pts, " +
-                        $"{T(drift.RunTime)}, finish {drift.ReachedFinish}, stuck resets {stuckResets}");
-                    if (drift.ReachedFinish && drift.Total > best)
-                    { best = drift.Total; time = drift.RunTime; cruiseAt = cruise; cornerAt = corner; floorAt = floor; }
-                    drift.Quit();
-                    yield return step;
-                }
-                if (best <= 0f) { Log($"{data.title}: no run scored, values unchanged"); continue; }
-                data.stars = new[] { Round(best * 0.35f), Round(best * 0.65f), Round(best) };
-                data.targets = new[] { Round(best * 0.5f), Round(best * 0.75f), Round(best * 1.05f) };
-                data.referenceTime = Mathf.Round(time);
-                data.timeLimit = Mathf.Ceil(time * 1.35f / 10f) * 10f;
-                EditorUtility.SetDirty(data);
-                Log($"SET {data.title} (best {F(best, 0)} pts in {T(time)} at cruise {cruiseAt}, corner {cornerAt}, entry {floorAt}): stars " +
-                    $"{string.Join("/", data.stars)}, targets {string.Join("/", data.targets)}, limit {data.timeLimit} s");
-            }
-            AssetDatabase.SaveAssets();
-            Log("RUN COMPLETE");
-            EditorApplication.isPlaying = false;
-        }
-
-        static float Round(float points) => Mathf.Max(100f, Mathf.Round(points / 100f) * 100f);
     }
 }
 #endif

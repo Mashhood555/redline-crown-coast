@@ -136643,6 +136643,7 @@ MonoBehaviour:
   list:
   - {fileID: 11400000, guid: a9e78874b90184d52b269d9a0c94e54f, type: 2}
   - {fileID: 11400000, guid: f1ee05137f13e44baa3f3811620bd3a9, type: 2}
+  rivalPrefab: {fileID: 357584295881511253, guid: af7af7ed5dc9f4366a235f537ca27945, type: 3}
 --- !u!4 &810040797
 Transform:
   m_ObjectHideFlags: 0

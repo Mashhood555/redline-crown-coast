@@ -13,13 +13,14 @@ namespace Redline.UI
 
         int driftRoute;
         DriftKind driftKind;
+        int driftRival;
         Difficulty driftDifficulty = Difficulty.Normal;
         Texture2D[] driftMaps;
 
-        public void StartDrift(int route, DriftKind kind, Difficulty difficulty)
+        public void StartDrift(int route, DriftKind kind, Difficulty difficulty, int rival = 0)
         {
             EndActivities();
-            drift.Begin(route, kind, difficulty);
+            drift.Begin(route, kind, difficulty, rival);
             Close();
         }
 
@@ -48,24 +49,27 @@ namespace Redline.UI
             map.texture = driftMaps[driftRoute];
             map.raycastTarget = false;
 
-            Choice(panel, 0, 240f, "Event", driftKind == DriftKind.Run ? "Drift Run" : "Drift Battle",
-                () => driftKind = driftKind == DriftKind.Run ? DriftKind.Battle : DriftKind.Run, MenuPage.Drift);
+            bool tandem = driftKind == DriftKind.Tandem;
+            Choice(panel, 0, 240f, "Event", tandem ? "Tandem Drift" : "Drift Battle",
+                () => driftKind = tandem ? DriftKind.Battle : DriftKind.Tandem, MenuPage.Drift);
             Choice(panel, 1, 150f, "Route", data.title, () => driftRoute = (driftRoute + 1) % drift.Events.Count, MenuPage.Drift);
-            if (driftKind == DriftKind.Battle)
-                Choice(panel, 2, 60f, "Rivals", driftDifficulty.ToString(),
-                    () => driftDifficulty = (Difficulty)(((int)driftDifficulty + 1) % 3), MenuPage.Drift);
+            Choice(panel, 2, 60f, "Rivals", driftDifficulty.ToString(),
+                () => driftDifficulty = (Difficulty)(((int)driftDifficulty + 1) % 3), MenuPage.Drift);
+            if (tandem)
+                Choice(panel, 3, -30f, "Partner", DriverStyle.All[driftRival].name,
+                    () => driftRival = (driftRival + 1) % DriverStyle.All.Length, MenuPage.Drift);
 
-            string goal = driftKind == DriftKind.Run
+            string goal = tandem
                 ? $"1 star {data.stars[0]:F0}  ·  2 stars {data.stars[1]:F0}  ·  3 stars {data.stars[2]:F0}"
-                : "beat the scores of 5 rivals";
-            UiKit.Text(UiKit.Centre("Goal", panel, -320f, -30f, 580f, 36f), font, 22f, UiKit.White).text = goal;
+                : "out-drift 5 rivals on the road";
+            UiKit.Text(UiKit.Centre("Goal", panel, -320f, tandem ? -100f : -30f, 580f, 36f), font, 22f, UiKit.White).text = goal;
             SaveData.Record best = events.Records.Get(DriftEventManager.RecordId(data, driftKind, driftDifficulty));
-            UiKit.Text(UiKit.Centre("BestLabel", panel, -320f, -100f, 520f, 30f), font, 22f, UiKit.Red).text = "BEST RESULT";
-            UiKit.Text(UiKit.Centre("Best", panel, -320f, -145f, 520f, 44f), font, 34f, UiKit.White).text =
+            UiKit.Text(UiKit.Centre("BestLabel", panel, -320f, -148f, 520f, 30f), font, 22f, UiKit.Red).text = "BEST RESULT";
+            UiKit.Text(UiKit.Centre("Best", panel, -320f, -188f, 520f, 44f), font, 34f, UiKit.White).text =
                 best == null ? "-" : $"{best.best:F0} pts";
-            Stars(panel, -320f, -195f, best != null ? best.stars : 0, 36f);
+            Stars(panel, -320f, -232f, best != null ? best.stars : 0, 36f);
 
-            Button(panel, "Start", -320f, -270f, 420f, 76f, () => StartDrift(driftRoute, driftKind, driftDifficulty));
+            Button(panel, "Start", -320f, -310f, 420f, 76f, () => StartDrift(driftRoute, driftKind, driftDifficulty, driftRival));
             BackButton(panel);
         }
 
@@ -81,20 +85,20 @@ namespace Redline.UI
             RectTransform panel = Panel(drift.Data.title.ToUpperInvariant(), 900f, 900f);
             bool battle = drift.Kind == DriftKind.Battle;
             UiKit.Text(UiKit.Centre("Mode", panel, 0f, 312f, 800f, 30f), font, 22f, UiKit.Red).text =
-                (battle ? $"DRIFT BATTLE  ·  {drift.Difficulty}" : "DRIFT RUN").ToUpperInvariant();
+                ((battle ? "DRIFT BATTLE" : "TANDEM DRIFT") + "  ·  " + drift.Difficulty).ToUpperInvariant();
             UiKit.Text(UiKit.Centre("Points", panel, 0f, 246f, 800f, 70f), font, 62f, UiKit.White).text =
                 battle ? $"{Ordinal(drift.Position)}  ·  {drift.Total:F0} pts" : $"{drift.Total:F0} pts";
             UiKit.Text(UiKit.Centre("Note", panel, 0f, 186f, 800f, 30f), font, 22f, UiKit.White).text =
                 (drift.ReachedFinish ? "Finished in " + EventManager.FormatTime(drift.RunTime) : "Time ran out")
                 + (drift.NewRecord ? "  ·  NEW BEST" : "");
-            if (!battle) Stars(panel, 0f, 100f, drift.Stars, 90f);
-            else
+            if (!battle) Stars(panel, 0f, 90f, drift.Stars, 90f);
+            UiKit.Text(UiKit.Centre("Heading", panel, 0f, battle ? 140f : -10f, 800f, 30f), font, 22f, UiKit.Red).text = "RESULTS";
             {
-                UiKit.Text(UiKit.Centre("Heading", panel, 0f, 140f, 800f, 30f), font, 22f, UiKit.Red).text = "SCORES TO BEAT";
+                float top = battle ? 90f : -60f;
                 for (int i = 0; i < drift.Entries; i++)
                 {
                     DriftEntry e = drift.Ranking[i];
-                    RectTransform row = UiKit.Centre("Row" + i, panel, 0f, 90f - i * 58f, 780f, 50f);
+                    RectTransform row = UiKit.Centre("Row" + i, panel, 0f, top - i * 58f, 780f, 50f);
                     UiKit.Image(row, UiKit.Rounded, new Color(1f, 1f, 1f, e.isPlayer ? 0.18f : 0.05f));
                     UiKit.Text(UiKit.Centre("Place", row, -345f, 0f, 70f, 36f), font, 26f, UiKit.White).text = (i + 1).ToString();
                     UiKit.Image(UiKit.Centre("Dot", row, -280f, 0f, 22f, 22f), UiKit.Disc, e.colour);
