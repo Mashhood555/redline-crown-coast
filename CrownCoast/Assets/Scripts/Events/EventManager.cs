@@ -21,7 +21,6 @@ namespace Redline.Events
     {
         const float CountdownSeconds = 3f;
         const float MissedMargin = 40f;       // metres past a checkpoint before the arrow points back
-        const float Shoulder = 1.5f;
         const float QuitHold = 0.8f;
 
         [SerializeField] VehicleController car;
@@ -268,16 +267,9 @@ namespace Redline.Events
                 float outside = map.OffRoad(position);
                 offRoad = outside > 0f;
                 if (outside > 60f) { ActiveZone = null; return; }          // driven away: no result
-                if (outside > Shoulder) scorer.Lose();
+                if (outside > DriftRules.Shoulder) scorer.Lose();
             }
-            int grass = 0, ground = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                if (car.WheelGrounded(i)) ground++;
-                if (car.WheelGrass(i) > 0.5f) grass++;
-            }
-            if (contacts.Hits != seenHits || grass >= 2) scorer.Lose();
-            scorer.Tick(Time.fixedDeltaTime, car.DriftAngle, kmh, ground >= 2 && grass == 0 && !offRoad);
+            DriftRules.Step(scorer, car, Time.fixedDeltaTime, contacts.Hits != seenHits, offRoad);
 
             if (!ActiveZone.Left(previous, position)) return;
             scorer.Bank();

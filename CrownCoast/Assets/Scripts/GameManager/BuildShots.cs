@@ -80,7 +80,7 @@ namespace Redline.Dev
         }
 
         /// <summary>Connected areas of at least 30 pixels that pass the test.</summary>
-        static void Count(Color32[] pixels, int width, Predicate<Color32> test, out int blobs, out int area)
+        internal static void Count(Color32[] pixels, int width, Predicate<Color32> test, out int blobs, out int area)
         {
             const int smallest = 30;
             var seen = new bool[pixels.Length];

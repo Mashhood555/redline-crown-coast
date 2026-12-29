@@ -123,7 +123,10 @@ namespace Redline.EditorTools
                 {
                     Transform mesh = wheels[i].Find($"Wheel_{Corners[i]}_LOD{lod}");
                     mesh.SetParent(spins[i], false);
-                    levels[lod].Add(mesh.GetComponent<Renderer>());
+                    // The LOD1 wheel meshes are jagged: LOD0 wheels serve both near levels, LOD1 wheels none.
+                    if (lod == 0) { levels[0].Add(mesh.GetComponent<Renderer>()); levels[1].Add(mesh.GetComponent<Renderer>()); }
+                    else if (lod == 2) levels[2].Add(mesh.GetComponent<Renderer>());
+                    else mesh.gameObject.SetActive(false);
                 }
             }
             for (int lod = 0; lod < 3; lod++) levels[lod].Add(model.transform.Find("Chassis_LOD" + lod).GetComponent<Renderer>());
@@ -192,7 +195,7 @@ namespace Redline.EditorTools
             rival.input = input;
             rival.driver = driver;
             so = new SerializedObject(rival);
-            var renderers = levels.SelectMany(l => l).ToArray();
+            var renderers = levels.SelectMany(l => l).Distinct().ToArray();
             SetArray(so.FindProperty("body"), renderers);
             SetArray(so.FindProperty("paint"), new Object[]
             {

@@ -53,6 +53,7 @@ namespace Redline.Racing
 
         readonly List<Racer> racers = new List<Racer>();
         readonly List<Racer> standings = new List<Racer>();
+        readonly List<Racer> onRoad = new List<Racer>();      // the racers, and police cars when there are any
         readonly Plane[] frustum = new Plane[6];
         InputAction interact, restart;
         RivalDriver pilot;
@@ -66,6 +67,15 @@ namespace Redline.Racing
         public IReadOnlyList<Racer> Racers => racers;
         public IReadOnlyList<Racer> Standings => standings;
         public Racer Player => player;
+        /// <summary>Everything a rival has to drive round.</summary>
+        public IReadOnlyList<Racer> OnRoad => onRoad;
+        /// <summary>Police asked for on the Races page. Only Race mode takes them.</summary>
+        public bool PoliceOn { get; set; }
+        /// <summary>This race has police.</summary>
+        public bool PoliceRace { get; private set; }
+
+        public void AddObstacle(Racer r) => onRoad.Add(r);
+        public void RemoveObstacles() => onRoad.RemoveAll(r => !racers.Contains(r));
         public RaceState State { get; private set; }
         public RaceMode Mode { get; private set; }
         public Difficulty Difficulty { get; private set; }
@@ -102,8 +112,8 @@ namespace Redline.Racing
         public int Lap => player == null ? 1 : Mathf.Clamp((int)(Mathf.Max(0f, player.progress) / Route.lapLength) + 1, 1, Route.laps);
         public bool PlayerIsLast { get; private set; }
 
-        public static string RecordId(RaceRouteData route, RaceMode mode, Difficulty difficulty) =>
-            $"{route.id}_{mode}_{difficulty}".ToLowerInvariant();
+        public static string RecordId(RaceRouteData route, RaceMode mode, Difficulty difficulty, bool police = false) =>
+            $"{route.id}_{mode}_{difficulty}{(police ? "_police" : "")}".ToLowerInvariant();
 
         void Awake()
         {
@@ -170,6 +180,7 @@ namespace Redline.Racing
             RouteIndex = routeIndex;
             Mode = mode == RaceMode.Elimination && Route.allowsElimination ? mode : RaceMode.Race;
             Difficulty = difficulty;
+            PoliceRace = PoliceOn && Mode == RaceMode.Race;
 
             events.Abandon();
             events.Suspended = true;
@@ -204,6 +215,7 @@ namespace Redline.Racing
                 if (AutoDrive) StartPilot();
             }
             standings.AddRange(racers);
+            onRoad.AddRange(racers);
             Sort();
 
             State = RaceState.Countdown;
@@ -242,6 +254,9 @@ namespace Redline.Racing
             input.ClearOverride();
         }
 
+        /// <summary>Barriers and arrows of a route, also used by the drift events.</summary>
+        public void ShowBarriers(int route, bool on) => routeObjects[route].SetActive(on);
+
         public void Restart()
         {
             if (Active) Begin(RouteIndex, Mode, Difficulty);
@@ -263,6 +278,8 @@ namespace Redline.Racing
             foreach (GameObject o in routeObjects) o.SetActive(false);
             racers.Clear();
             standings.Clear();
+            onRoad.Clear();
+            PoliceRace = false;
             player = null;
             car.Body.constraints = RigidbodyConstraints.None;
             input.Locked = false;
@@ -312,7 +329,7 @@ namespace Redline.Racing
         void FindMarker()
         {
             Offered = -1;
-            if (events.Offered != null || events.ActiveSprint != null) return;
+            if (events.Suspended || events.Offered != null || events.ActiveSprint != null) return;
             Vector3 p = car.Body.position;
             for (int i = 0; i < markers.Length; i++)
                 if ((p - markers[i].position).sqrMagnitude < MarkerRadius * MarkerRadius) Offered = i;
@@ -425,7 +442,7 @@ namespace Redline.Racing
                 lateral = Route.LineAt(s);
                 Vector3 p = Route.Point(s, lateral);
                 bool clear = true;
-                foreach (Racer other in racers)
+                foreach (Racer other in onRoad)
                     if (other != r && other.active && (other.car.Body.position - p).sqrMagnitude < 49f) clear = false;
                 if (clear) break;
                 s = Route.Wrap(s - 9f);
@@ -486,7 +503,7 @@ namespace Redline.Racing
             PlayerPosition = standings.IndexOf(player) + 1;
             Medal = PlayerPosition <= 3 ? 4 - PlayerPosition : 0;
             float time = player.finished ? player.finishTime : player.eliminatedAt;
-            NewRecord = events.Records.SubmitRace(RecordId(Route, Mode, Difficulty), PlayerPosition, time);
+            NewRecord = events.Records.SubmitRace(RecordId(Route, Mode, Difficulty, PoliceRace), PlayerPosition, time);
             events.Sound(NewRecord ? Cue.Record : Cue.Star);
             slowTime = 0f;
             if (!AutoDrive) StartPilot();    // takes the car off the line while it slows down

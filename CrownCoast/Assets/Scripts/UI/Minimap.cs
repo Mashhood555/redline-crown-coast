@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Redline.Events;
+using Redline.Police;
 using Redline.Racing;
 using TMPro;
 using UnityEngine;
@@ -22,14 +23,19 @@ namespace Redline.UI
         readonly EventManager events;
         readonly RaceManager races;
         readonly List<Image> dots = new List<Image>();
+        readonly PoliceManager police;
+        readonly List<Image> policeDots = new List<Image>();
         bool iconsShown = true;
+        /// <summary>Police dots showing now, for the tests.</summary>
+        public int PoliceShown { get; private set; }
         /// <summary>Rival dots showing now, for the tests.</summary>
         public int DotsShown { get; private set; }
 
-        public Minimap(Transform parent, TMP_FontAsset font, EventManager events, RaceManager races = null)
+        public Minimap(Transform parent, TMP_FontAsset font, EventManager events, RaceManager races = null, PoliceManager police = null)
         {
             this.events = events;
             this.races = races;
+            this.police = police;
             RoadMap map = events.Map;
             worldSize = map.worldSize;
             perMetre = 2f * Radius / MetresAcross;
@@ -58,6 +64,15 @@ namespace Redline.UI
                     dots.Add(UiKit.Image(UiKit.Centre("Fill", dot, 0f, 0f, 14f, 14f), UiKit.Disc, Color.white));
                     dot.gameObject.SetActive(false);
                 }
+            }
+
+            for (int i = 0; police != null && i < police.Cars.Count; i++)
+            {
+                RectTransform dot = UiKit.Rect("Police", content, Vector2.zero, Vector2.zero, new Vector2(22f, 22f));
+                dot.pivot = new Vector2(0.5f, 0.5f);
+                UiKit.Image(dot, UiKit.Disc, UiKit.White);
+                policeDots.Add(UiKit.Image(UiKit.Centre("Fill", dot, 0f, 0f, 14f, 14f), UiKit.Disc, Color.blue));
+                dot.gameObject.SetActive(false);
             }
 
             // A dark arrow behind the white one outlines it against the roads.
@@ -107,6 +122,25 @@ namespace Redline.UI
             DotsShown = used;
         }
 
+        /// <summary>Police cars, blue, turning red with their lights.</summary>
+        void Police()
+        {
+            int shown = 0;
+            for (int i = 0; i < policeDots.Count; i++)
+            {
+                PoliceCar car = police.Cars[i];
+                var dot = (RectTransform)policeDots[i].transform.parent;
+                bool on = car != null && car.gameObject.activeSelf;
+                if (dot.gameObject.activeSelf != on) dot.gameObject.SetActive(on);
+                if (!on) continue;
+                Vector3 p = car.transform.position;
+                dot.anchoredPosition = new Vector2(p.x, p.z) * perMetre;
+                policeDots[i].color = car.Lit == 1 ? UiKit.Red : new Color(0.1f, 0.35f, 1f);
+                shown++;
+            }
+            PoliceShown = shown;
+        }
+
         Texture2D Draw(RoadMap map)
         {
             var pixels = new Color32[TextureSize * TextureSize];
@@ -151,6 +185,7 @@ namespace Redline.UI
             }
             foreach (RectTransform icon in icons) icon.localRotation = upright;
             if (races != null) Rivals();
+            if (police != null) Police();
             north.anchoredPosition = turn * new Vector3(0f, Radius - 4f, 0f);
         }
     }

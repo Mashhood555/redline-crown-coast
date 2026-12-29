@@ -136609,6 +136609,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6292850093040007854, guid: 6ae3cd87a12a64bfa935b9d1b589ae45, type: 3}
   m_PrefabInstance: {fileID: 809875072}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &810040795
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 810040797}
+  - component: {fileID: 810040796}
+  m_Layer: 0
+  m_Name: DriftEventManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &810040796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 810040795}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0eef52ec2560e438fa1e49c5a188bd73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Events.DriftEventManager
+  events: {fileID: 247632516}
+  races: {fileID: 864414584}
+  list:
+  - {fileID: 11400000, guid: a9e78874b90184d52b269d9a0c94e54f, type: 2}
+  - {fileID: 11400000, guid: f1ee05137f13e44baa3f3811620bd3a9, type: 2}
+--- !u!4 &810040797
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 810040795}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2102989210}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &810146538
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -204824,6 +204873,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d7a4524e4641947b79da970409d3dd4e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Redline.UI.GameMenu
+  drift: {fileID: 810040796}
+  police: {fileID: 1281615046}
   events: {fileID: 247632516}
   hud: {fileID: 1707708859}
   view: {fileID: 1819704695}
@@ -209332,6 +209383,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2091792588986125339, guid: 2e150d31262f44256b91f6e5c7546501, type: 3}
   m_PrefabInstance: {fileID: 1281158634}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1281615044
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1281615045}
+  - component: {fileID: 1281615046}
+  m_Layer: 0
+  m_Name: PoliceManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1281615045
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281615044}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2102989210}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1281615046
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281615044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58e9d03551dbe4d74aff942f1f446c74, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Police.PoliceManager
+  events: {fileID: 247632516}
+  races: {fileID: 864414584}
+  drift: {fileID: 810040796}
+  view: {fileID: 1819704695}
+  prefab: {fileID: 347365278386078047, guid: 4d24f6369eec24e37bb5611c4b9b420a, type: 3}
 --- !u!1 &1281717393
 GameObject:
   m_ObjectHideFlags: 0
@@ -282165,6 +282265,8 @@ MonoBehaviour:
   font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   sounds: {fileID: 1983181720}
   races: {fileID: 864414584}
+  drift: {fileID: 810040796}
+  police: {fileID: 1281615046}
 --- !u!4 &1707708860
 Transform:
   m_ObjectHideFlags: 0
@@ -345438,6 +345540,39 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5434541410066806039, guid: d0078221e2f50434dbb911f80c69ace6, type: 3}
   m_PrefabInstance: {fileID: 2102881270}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2102989209
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2102989210}
+  m_Layer: 0
+  m_Name: Activities
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2102989210
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2102989209}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 810040797}
+  - {fileID: 1281615045}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2103165893
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -352741,3 +352876,4 @@ SceneRoots:
   - {fileID: 904990918}
   - {fileID: 529247681}
   - {fileID: 652592307}
+  - {fileID: 2102989210}

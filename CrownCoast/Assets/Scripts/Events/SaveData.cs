@@ -28,7 +28,7 @@ namespace Redline.Events
     /// <summary>Personal bests, stars and medals in a versioned JSON file. A bad file never stops the game.</summary>
     public class SaveData
     {
-        public const int Version = 2;   // 2 adds race results; version 1 files load unchanged
+        public const int Version = 3;   // 2 adds race results, 3 drift event and police results; older files load unchanged
         public const string FileName = "redline_records.json";
 
         [Serializable]

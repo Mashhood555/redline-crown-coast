@@ -88,7 +88,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2075264146400711529
 Transform:
   m_ObjectHideFlags: 0
@@ -1735,10 +1735,10 @@ LODGroup:
   - screenRelativeHeight: 0.07
     fadeTransitionWidth: 0
     renderers:
-    - renderer: {fileID: 3924643806231605786}
-    - renderer: {fileID: 5302455298897019776}
-    - renderer: {fileID: 4378651371269113696}
-    - renderer: {fileID: 4172542805413605013}
+    - renderer: {fileID: 5104794037078856030}
+    - renderer: {fileID: 5745443937676422523}
+    - renderer: {fileID: 8426178236066529537}
+    - renderer: {fileID: 4923077175318784531}
     - renderer: {fileID: 2735075852435931161}
   - screenRelativeHeight: 0.006
     fadeTransitionWidth: 0
@@ -1890,10 +1890,6 @@ MonoBehaviour:
   - {fileID: 8426178236066529537}
   - {fileID: 4923077175318784531}
   - {fileID: 3849492113282502346}
-  - {fileID: 3924643806231605786}
-  - {fileID: 5302455298897019776}
-  - {fileID: 4378651371269113696}
-  - {fileID: 4172542805413605013}
   - {fileID: 2735075852435931161}
   - {fileID: 2665070428652448125}
   - {fileID: 2658793964478218041}
@@ -2154,7 +2150,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &8108272943567320295
 Transform:
   m_ObjectHideFlags: 0
@@ -2351,7 +2347,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &394255588047743696
 Transform:
   m_ObjectHideFlags: 0
@@ -2496,7 +2492,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &9008984342991673007
 Transform:
   m_ObjectHideFlags: 0

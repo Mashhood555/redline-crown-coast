@@ -502,8 +502,8 @@ namespace Redline.Racing
             bool a = old.SubmitRace("x", 3, 100f), b = old.SubmitRace("x", 4, 50f), c = old.SubmitRace("x", 3, 99f), d = old.SubmitRace("x", 1, 120f);
             var again = new SaveData(path);
             Result("Save: race results", "better place, then time; kept on reload",
-                $"{a} {b} {c} {d}, best {again.GetRace("x")?.position} {again.GetRace("x")?.time}, version 2 {File.ReadAllText(path).Contains("\"version\": 2")}",
-                a && !b && c && d && again.GetRace("x").position == 1 && again.Get("trap_west") != null && File.ReadAllText(path).Contains("\"version\": 2"));
+                $"{a} {b} {c} {d}, best {again.GetRace("x")?.position} {again.GetRace("x")?.time}, version 3 {File.ReadAllText(path).Contains("\"version\": 3")}",
+                a && !b && c && d && again.GetRace("x").position == 1 && again.Get("trap_west") != null && File.ReadAllText(path).Contains("\"version\": 3"));
             File.Delete(path);
         }
 

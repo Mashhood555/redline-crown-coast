@@ -108,6 +108,8 @@ namespace Redline.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
+            // The races were rebuilt, so the drift events have to be wired to them again.
+            if (GameObject.Find(ActivityBuilder.RootName) != null) ActivityBuilder.Build();
             Debug.Log("[Races] Built: " + string.Join(", ", routes.Select(r => $"{r.title} {r.lapLength:F0} m x{r.laps}")));
         }
 

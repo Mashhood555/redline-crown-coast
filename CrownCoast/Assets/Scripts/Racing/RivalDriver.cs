@@ -169,7 +169,7 @@ namespace Redline.Racing
         /// <summary>Moves round a slower car, keeps beside-each-other room, and never closes faster than it can stop.</summary>
         float Traffic(float s, float speed, float room, ref float wanted, float target)
         {
-            var field = race.Racers;
+            var field = race.OnRoad;
             for (int i = 0; i < field.Count; i++)
             {
                 Racer other = field[i];
@@ -260,7 +260,7 @@ namespace Redline.Racing
 
         bool CarJustAhead()
         {
-            var field = race.Racers;
+            var field = race.OnRoad;
             for (int i = 0; i < field.Count; i++)
             {
                 Racer other = field[i];

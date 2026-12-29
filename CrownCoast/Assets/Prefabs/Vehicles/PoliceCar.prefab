@@ -1,0 +1,327 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1306874167520410762
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8455073920180116920}
+  - component: {fileID: 9205078512303842611}
+  m_Layer: 2
+  m_Name: Siren
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8455073920180116920
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1306874167520410762}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.2, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7737379471944650207}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &9205078512303842611
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1306874167520410762}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 882322b330b9c455cb3db0e4b29c89cb, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.5
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 100
+  DopplerLevel: 0.6
+  MinDistance: 8
+  MaxDistance: 260
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!1001 &2397124704287078714
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 452334204023094633, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a2fb046be57244feaaa4ccd42544403b, type: 2}
+    - target: {fileID: 452334204023094633, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a344dd9caf84242d4ae57f5bc6a722c6, type: 2}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalReferencePoint.y
+      value: 0.62319326
+      objectReference: {fileID: 0}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[0].renderers.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[1].renderers.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[2].renderers.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[0].renderers.Array.data[5].renderer
+      value: 
+      objectReference: {fileID: 8758240366697633757}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[1].renderers.Array.data[5].renderer
+      value: 
+      objectReference: {fileID: 8758240366697633757}
+    - target: {fileID: 1376793457645294003, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LODs.Array.data[2].renderers.Array.data[5].renderer
+      value: 
+      objectReference: {fileID: 8758240366697633757}
+    - target: {fileID: 2735075852435931161, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a2fb046be57244feaaa4ccd42544403b, type: 2}
+    - target: {fileID: 2735075852435931161, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a344dd9caf84242d4ae57f5bc6a722c6, type: 2}
+    - target: {fileID: 3849492113282502346, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a2fb046be57244feaaa4ccd42544403b, type: 2}
+    - target: {fileID: 3849492113282502346, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a344dd9caf84242d4ae57f5bc6a722c6, type: 2}
+    - target: {fileID: 5272151468138297423, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5750207435120873944, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      propertyPath: m_Name
+      value: PoliceCar
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8455073920180116920}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 347365278386078047}
+    - targetCorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 686397921033285308}
+  m_SourcePrefab: {fileID: 100100000, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+--- !u!114 &1462908298315148110 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3821593933823316596, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 2397124704287078714}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089180470572876554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3c73e8d19bc84ba4a02ac84be586ae8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.VehicleInput
+--- !u!114 &6173298825786160646 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8426158644626313020, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 2397124704287078714}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089180470572876554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71279b586461f4307997149875604842, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Vehicle.VehicleController
+--- !u!4 &7737379471944650207 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5342673876322170085, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 2397124704287078714}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &8758240366697633757 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 6399554606131048167, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 2397124704287078714}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &9089180470572876554 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6874477980277684784, guid: cead1c8718d244250bd2f3c2d519d97d, type: 3}
+  m_PrefabInstance: {fileID: 2397124704287078714}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &347365278386078047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089180470572876554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29f122a25174643ed9bd2bc2b06a309c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Police.PoliceCar
+  car: {fileID: 6173298825786160646}
+  input: {fileID: 1462908298315148110}
+  driver: {fileID: 686397921033285308}
+  bar: {fileID: 8758240366697633757}
+  redSlot: 1
+  blueSlot: 2
+  siren: {fileID: 9205078512303842611}
+--- !u!114 &686397921033285308
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089180470572876554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac800ddb82d224f0690fdf68704ba7de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Redline.Police.PoliceDriver
+  car: {fileID: 6173298825786160646}
+  input: {fileID: 1462908298315148110}

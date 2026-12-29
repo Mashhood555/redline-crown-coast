@@ -1,4 +1,5 @@
 using Redline.Events;
+using Redline.Police;
 using Redline.Racing;
 using TMPro;
 using UnityEngine;
@@ -19,6 +20,8 @@ namespace Redline.UI
         [SerializeField] TMP_FontAsset font;
         [SerializeField] UiSounds sounds;
         [SerializeField] RaceManager races;
+        [SerializeField] DriftEventManager drift;
+        [SerializeField] PoliceManager police;
 
         RectTransform safe;
         Rect appliedSafe;
@@ -29,6 +32,8 @@ namespace Redline.UI
         public EventPanel Panel { get; private set; }
         public WorldMarkers Markers { get; private set; }
         public RaceHud Race { get; private set; }
+        public DriftHud Drift { get; private set; }
+        public ChaseHud Chase { get; private set; }
         public Canvas Canvas { get; private set; }
 
         bool visible = true;
@@ -66,9 +71,11 @@ namespace Redline.UI
 
             Markers = new WorldMarkers(full, font, events, races);
             Speedometer = new Speedometer(safe, font, events.Car, events.Input);
-            Minimap = new Minimap(safe, font, events, races);
+            Minimap = new Minimap(safe, font, events, races, police);
             Panel = new EventPanel(safe, font, events);
             if (races != null) Race = new RaceHud(full, safe, font, races);
+            if (drift != null) Drift = new DriftHud(safe, font, drift);
+            if (police != null) Chase = new ChaseHud(safe, font, police);
             ApplySafeArea();
 
             events.Finished += Panel.Show;
@@ -102,6 +109,8 @@ namespace Redline.UI
             Panel.Tick(Time.deltaTime);
             Markers.Tick(view, events.Car.transform.position, Panel.Covered);
             Race?.Tick(view, Time.deltaTime);
+            Drift?.Tick(Time.deltaTime);
+            Chase?.Tick(Time.deltaTime);
         }
     }
 }

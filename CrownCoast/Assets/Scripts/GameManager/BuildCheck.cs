@@ -16,10 +16,10 @@ namespace Redline.Dev
 {
     /// <summary>
     /// Development builds only: plays through the menus, a speed trap and a fast run, and reports what it saw.
-    ///   -redlineCheck folder -redlinePhase 1|2 -redlineSave file
+    ///   -redlineCheck folder -redlinePhase 1|2|activities -redlineSave file
     /// Phase 2 is a second launch with the same save file, to see that records and settings came back.
     /// </summary>
-    public class BuildCheck : MonoBehaviour
+    public partial class BuildCheck : MonoBehaviour
     {
         string outDir, phase;
         GameMenu menu;
@@ -63,7 +63,7 @@ namespace Redline.Dev
             pad = InputSystem.AddDevice<Gamepad>();
             yield return Wait(4f);
 
-            yield return phase == "1" ? First() : Second();
+            yield return phase == "1" ? First() : phase == "activities" ? Activities() : Second();
 
             Line($"phase {phase}: console errors {errors}, {Screen.width}x{Screen.height}, {Screen.fullScreenMode}");
             Line($"phase {phase}: DONE");
@@ -131,7 +131,7 @@ namespace Redline.Dev
             Check("pause stops time and sound", menu.Page == MenuPage.Pause && Time.time == time && AudioListener.pause,
                 $"page {menu.Page}, {F(Time.time - time)} s passed, audio paused {AudioListener.pause}");
             yield return Shot("build_pause.png");
-            for (int i = 0; i < 4; i++) yield return Press(GamepadButton.DpadDown);   // past Races
+            for (int i = 0; i < 6; i++) yield return Press(GamepadButton.DpadDown);   // past Races, Drift, Police Chase
             yield return Press(GamepadButton.South);
             yield return Press(GamepadButton.DpadLeft);
             yield return Press(GamepadButton.DpadDown);

@@ -2,6 +2,24 @@ using UnityEngine;
 
 namespace Redline.Events
 {
+    /// <summary>What ends or pauses a drift on the road, shared by the drift zones and the drift events.</summary>
+    public static class DriftRules
+    {
+        public const float Shoulder = 1.5f;            // metres of shoulder before the drift is lost
+
+        public static void Step(DriftScorer scorer, Vehicle.VehicleController car, float dt, bool hit, bool offRoad)
+        {
+            int grass = 0, ground = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                if (car.WheelGrounded(i)) ground++;
+                if (car.WheelGrass(i) > 0.5f) grass++;
+            }
+            if (hit || grass >= 2) scorer.Lose();
+            scorer.Tick(dt, car.DriftAngle, car.SpeedKmh, ground >= 2 && grass == 0 && !offRoad);
+        }
+    }
+
     /// <summary>Drift points: no scene access, so the rules can be tested on their own.</summary>
     public class DriftScorer
     {
