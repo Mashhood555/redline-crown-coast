@@ -419,10 +419,10 @@ namespace Redline.Racing
             {
                 int corner = c;
                 order.Sort((a, b) => b.reward[corner].CompareTo(a.reward[corner]));
-                Update(order, c * DriftGenes.PerCorner, DriftGenes.PerCorner);
+                Breed(order, c * DriftGenes.PerCorner, DriftGenes.PerCorner);
             }
             order.Sort((a, b) => b.total.CompareTo(a.total));
-            Update(order, corners.Count * DriftGenes.PerCorner, DriftGenes.Gains);
+            Breed(order, corners.Count * DriftGenes.PerCorner, DriftGenes.Gains);
             float elite = 0f;
             for (int i = 0; i < Elite; i++) elite += order[i].total / Elite;
 
@@ -446,7 +446,7 @@ namespace Redline.Racing
         }
 
         /// <summary>Moves mean and spread of a block of genes toward the elite of the sorted cars.</summary>
-        void Update(List<Genome> order, int from, int count)
+        void Breed(List<Genome> order, int from, int count)
         {
             for (int g = from; g < from + count; g++)
             {

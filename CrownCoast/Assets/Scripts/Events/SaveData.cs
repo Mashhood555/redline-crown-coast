@@ -14,6 +14,8 @@ namespace Redline.Events
         public bool cameraShake = true;
         public bool fullScreen = true;
         public bool mph;
+        public int timeOfDay;      // Redline.World.TimeOfDay: 0 day, 1 sunset, 2 night
+        public int graphics = 1;   // Redline.World.GraphicsLevel: 0 medium, 1 high
     }
 
     /// <summary>How speeds are shown. Records are always stored in km/h.</summary>

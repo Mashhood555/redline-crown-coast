@@ -4,6 +4,7 @@ using Redline.Events;
 using Redline.Police;
 using Redline.Racing;
 using Redline.Vehicle;
+using Redline.World;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -13,7 +14,7 @@ using UnityEngine.UI;
 
 namespace Redline.UI
 {
-    public enum MenuPage { None, Main, Pause, Events, Settings, Controls, Credits, ConfirmReset, Races, Result, Drift, DriftResult, ChaseResult }
+    public enum MenuPage { None, Main, Pause, Events, Settings, Controls, Credits, ConfirmReset, Races, Result, Drift, DriftResult, ChaseResult, Photo }
 
     /// <summary>
     /// Main menu, pause menu and their pages, built in code in the HUD's style. While a page is open no input
@@ -183,6 +184,7 @@ namespace Redline.UI
 
         void Close()
         {
+            EndPhoto();
             Page = MenuPage.None;
             root = MenuPage.Pause;
             canvas.SetActive(false);
@@ -200,6 +202,12 @@ namespace Redline.UI
         void Back()
         {
             if (Page == MenuPage.Pause) Close();
+            else if (Page == MenuPage.Photo)
+            {
+                EndPhoto();
+                Open(MenuPage.Pause);
+                follow.Snap();
+            }
             else if (Page == MenuPage.ConfirmReset) Open(MenuPage.Settings);
             else if (Page == MenuPage.Result) Continue();
             else if (Page == MenuPage.DriftResult) QuitDrift();
@@ -221,6 +229,13 @@ namespace Redline.UI
                 EventSystem current = EventSystem.current;
                 bool second = current != null && selectables.Count > 1 && current.currentSelectedGameObject == selectables[1].gameObject;
                 Show(MenuPage.Result, second ? 1 : 0);
+            }
+
+            if (Page == MenuPage.Photo)
+            {
+                if (back.WasPressedThisFrame()) Back();
+                else UpdatePhoto();
+                return;
             }
 
             // Escape is bound to both, so one press is handled once.
@@ -334,11 +349,19 @@ namespace Redline.UI
             follow.MotionBlurEnabled = s.motionBlur;
             follow.ShakeEnabled = s.cameraShake;
             Units.Mph = s.mph;
+            ApplyTime();
+            if (atmosphere != null && atmosphere.Level != (GraphicsLevel)s.graphics) atmosphere.SetLevel((GraphicsLevel)s.graphics);
             if (Application.isEditor) return;
             if (s.fullScreen && Screen.fullScreenMode != FullScreenMode.FullScreenWindow)
                 Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
             else if (!s.fullScreen && Screen.fullScreenMode != FullScreenMode.Windowed)
                 Screen.SetResolution(1600, 900, FullScreenMode.Windowed);
+        }
+
+        void ApplyTime()
+        {
+            var wanted = (TimeOfDay)events.Records.Settings.timeOfDay;
+            if (atmosphere != null && atmosphere.Time != wanted) atmosphere.Apply(wanted);
         }
 
         void Change(Action<GameSettings> change)
@@ -373,6 +396,7 @@ namespace Redline.UI
                 case MenuPage.Drift: DriftPage(); break;
                 case MenuPage.DriftResult: DriftResultPage(); break;
                 case MenuPage.ChaseResult: ChaseResultPage(); break;
+                case MenuPage.Photo: PhotoPage(); break;
             }
             if (selectables.Count == 0) return;
             GameObject first = selectables[Mathf.Clamp(select, 0, selectables.Count - 1)].gameObject;
@@ -395,29 +419,29 @@ namespace Redline.UI
 
         void PausePage()
         {
-            RectTransform panel = Panel("PAUSED", 560f, 880f);
+            RectTransform panel = Panel("PAUSED", 560f, 960f);
             if (police != null && police.State != ChaseState.None)
-                Stack(panel, 290f, ("Resume", Close), ("Restart chase", StartChase), ("Quit chase", QuitChase),
-                    ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
+                Stack(panel, 330f, ("Resume", Close), ("Restart chase", StartChase), ("Quit chase", QuitChase),
+                    ("Photo mode", StartPhoto), ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
                     ("Main menu", ToMainMenu), ("Quit", Quit));
             else if (drift != null && drift.Active)
-                Stack(panel, 290f, ("Resume", Close), ("Restart drift", RestartDrift), ("Quit drift", QuitDrift),
-                    ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
+                Stack(panel, 330f, ("Resume", Close), ("Restart drift", RestartDrift), ("Quit drift", QuitDrift),
+                    ("Photo mode", StartPhoto), ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
                     ("Main menu", ToMainMenu), ("Quit", Quit));
             else if (races != null && races.Active)
-                Stack(panel, 290f, ("Resume", Close), ("Restart race", RestartRace), ("Quit race", Continue),
-                    ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
+                Stack(panel, 330f, ("Resume", Close), ("Restart race", RestartRace), ("Quit race", Continue),
+                    ("Photo mode", StartPhoto), ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)),
                     ("Main menu", ToMainMenu), ("Quit", Quit));
             else
-                Stack(panel, 290f, ("Resume", Close), ("Go to start", GoToStart), ("Events", () => Open(MenuPage.Events)),
+                Stack(panel, 330f, ("Resume", Close), ("Go to start", GoToStart), ("Events", () => Open(MenuPage.Events)),
                     ("Races", () => Open(MenuPage.Races)), ("Drift", () => Open(MenuPage.Drift)),
-                    ("Police Chase", StartChase), ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)), ("Main menu", ToMainMenu), ("Quit", Quit));
+                    ("Police Chase", StartChase), ("Photo mode", StartPhoto), ("Settings", () => Open(MenuPage.Settings)), ("Controls", () => Open(MenuPage.Controls)), ("Main menu", ToMainMenu), ("Quit", Quit));
         }
 
         void Stack(Transform parent, float top, params (string label, Action action)[] buttons)
         {
             // Long lists sit a little closer so that they stay inside the panel.
-            float step = buttons.Length > 8 ? 72f : 84f, height = buttons.Length > 8 ? 62f : 68f;
+            float step = buttons.Length > 10 ? 70f : buttons.Length > 8 ? 72f : 84f, height = buttons.Length > 8 ? 62f : 68f;
             for (int i = 0; i < buttons.Length; i++)
                 Button(parent, buttons[i].label, 0f, top - i * step, 380f, height, buttons[i].action);
         }
@@ -473,24 +497,26 @@ namespace Redline.UI
 
         void SettingsPage()
         {
-            RectTransform panel = Panel("SETTINGS", 860f, 800f);
+            RectTransform panel = Panel("SETTINGS", 860f, 900f);
             GameSettings s = events.Records.Settings;
 
-            UiKit.Text(UiKit.Centre("VolumeLabel", panel, -190f, 250f, 340f, 40f), font, 28f, UiKit.White, TextAlignmentOptions.Left)
+            UiKit.Text(UiKit.Centre("VolumeLabel", panel, -190f, 300f, 340f, 40f), font, 28f, UiKit.White, TextAlignmentOptions.Left)
                 .text = "Master volume";
-            var percent = UiKit.Text(UiKit.Centre("VolumeValue", panel, 330f, 250f, 100f, 40f), font, 26f, UiKit.White);
+            var percent = UiKit.Text(UiKit.Centre("VolumeValue", panel, 330f, 300f, 100f, 40f), font, 26f, UiKit.White);
             percent.SetText("{0}%", Mathf.RoundToInt(s.masterVolume * 100f));
-            Slider(panel, 130f, 250f, 280f, Mathf.RoundToInt(s.masterVolume * 10f), value =>
+            Slider(panel, 130f, 300f, 280f, Mathf.RoundToInt(s.masterVolume * 10f), value =>
             {
                 Change(x => x.masterVolume = value / 10f);
                 percent.SetText("{0}%", value * 10);
             });
 
-            Toggle(panel, 160f, 1, "Motion blur", s.motionBlur ? "On" : "Off", x => x.motionBlur = !x.motionBlur);
-            Toggle(panel, 80f, 2, "Camera shake", s.cameraShake ? "On" : "Off", x => x.cameraShake = !x.cameraShake);
-            Toggle(panel, 0f, 3, "Full screen", s.fullScreen ? "On" : "Off", x => x.fullScreen = !x.fullScreen);
-            Toggle(panel, -80f, 4, "Speed units", s.mph ? "mph" : "km/h", x => x.mph = !x.mph);
-            Button(panel, "Reset progress", 0f, -200f, 380f, 64f, () => Open(MenuPage.ConfirmReset));
+            Toggle(panel, 220f, 1, "Motion blur", s.motionBlur ? "On" : "Off", x => x.motionBlur = !x.motionBlur);
+            Toggle(panel, 140f, 2, "Camera shake", s.cameraShake ? "On" : "Off", x => x.cameraShake = !x.cameraShake);
+            Toggle(panel, 60f, 3, "Full screen", s.fullScreen ? "On" : "Off", x => x.fullScreen = !x.fullScreen);
+            Toggle(panel, -20f, 4, "Speed units", s.mph ? "mph" : "km/h", x => x.mph = !x.mph);
+            Toggle(panel, -100f, 5, "Time of day", ((TimeOfDay)s.timeOfDay).ToString(), x => x.timeOfDay = (x.timeOfDay + 1) % 3);
+            Toggle(panel, -180f, 6, "Graphics", ((GraphicsLevel)s.graphics).ToString(), x => x.graphics = 1 - x.graphics);
+            Button(panel, "Reset progress", 0f, -280f, 380f, 64f, () => Open(MenuPage.ConfirmReset));
             BackButton(panel);
         }
 
