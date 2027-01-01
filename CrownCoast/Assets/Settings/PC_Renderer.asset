@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-6295732872716935064
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8406b95d18054752ac25ef8eb7ac2d41, type: 3}
-  m_Name: SurfaceCacheGI
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.SurfaceCacheGIRendererFeature
-  m_Active: 1
 --- !u!114 &-3397235231736397106
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -54,8 +41,7 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 7833122117494664109}
   - {fileID: -3397235231736397106}
-  - {fileID: -6295732872716935064}
-  m_RendererFeatureMap: ad6b866f10d7b46cce02e9598e98dad06820f5f84e10a1a8l
+  m_RendererFeatureMap: ad6b866f10d7b46cce02e9598e98dad0l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3

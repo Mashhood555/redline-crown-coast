@@ -81,7 +81,11 @@ namespace Redline.Dev
             string save = Path.Combine(Application.temporaryCachePath, "redline_gfx.json");
             File.Delete(save);
             events.UseRecords(save);
+            events.Records.Settings.fullScreen = false;       // the pictures are 1920 x 1080
+            events.Records.Settings.quality = prefix.Contains("medium") ? 0 : 1;
+            events.Records.Settings.timeOfDay = prefix.Contains("sunset") ? 1 : prefix.Contains("night") ? 2 : 0;
             menu.Drive();
+            yield return null;
             if (police != null) police.enabled = false;       // random patrols would change the pictures
 
 #if UNITY_EDITOR

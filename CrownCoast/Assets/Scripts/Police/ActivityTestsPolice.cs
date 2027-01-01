@@ -610,6 +610,7 @@ namespace Redline.Events
         {
             PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "Activity tests 1080p");
             events.UseRecords(TempSave("activity"));
+            events.Records.Settings.cap60 = false;   // measure without the 60 FPS cap
             int vSync = QualitySettings.vSyncCount, target = Application.targetFrameRate;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;

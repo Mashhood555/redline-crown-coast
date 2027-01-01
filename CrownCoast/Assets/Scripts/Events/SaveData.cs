@@ -15,7 +15,9 @@ namespace Redline.Events
         public bool fullScreen = true;
         public bool mph;
         public int timeOfDay;      // Redline.World.TimeOfDay: 0 day, 1 sunset, 2 night
-        public int graphics = 1;   // Redline.World.GraphicsLevel: 0 medium, 1 high
+        // A new name, so that every earlier save starts at Medium, the default.
+        public int quality;        // Redline.World.GraphicsLevel: 0 medium, 1 high
+        public bool cap60 = true;  // at most 60 frames a second: less heat on a fanless Mac
     }
 
     /// <summary>How speeds are shown. Records are always stored in km/h.</summary>

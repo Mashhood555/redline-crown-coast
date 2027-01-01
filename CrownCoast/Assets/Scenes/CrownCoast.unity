@@ -129590,7 +129590,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 752289561}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 1
@@ -135245,7 +135245,7 @@ ReflectionProbe:
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 0
   m_IntensityMultiplier: 1
   m_ExposureValue: 0
   m_BlendDistance: 1
@@ -192243,16 +192243,15 @@ MonoBehaviour:
     lamps: 1
     headlights: 1
   time: 0
-  level: 1
+  level: 0
   sun: {fileID: 610091883}
   timeVolume: {fileID: 1325865663}
   mediumVolume: {fileID: 259336990}
   probes:
-  - {fileID: 2017245819}
-  - {fileID: 1729943197}
-  - {fileID: 752289563}
   - {fileID: 798752919}
   headlights: {fileID: 137699231}
+  mediumShadowDistance: 110
+  highShadowDistance: 150
   lampHeads:
   - {x: 1028, y: 15.805, z: 436.09998}
   - {x: 1068, y: 15.805, z: 436.09998}
@@ -288595,7 +288594,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1729943195}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 1
@@ -301166,7 +301165,7 @@ MonoBehaviour:
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
   m_RenderPostProcessing: 1
-  m_Antialiasing: 0
+  m_Antialiasing: 3
   m_AntialiasingQuality: 2
   m_StopNaN: 1
   m_Dithering: 0
@@ -332961,7 +332960,7 @@ ReflectionProbe:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2017245817}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Type: 0
   m_Mode: 1

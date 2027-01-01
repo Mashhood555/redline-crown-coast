@@ -350,12 +350,24 @@ namespace Redline.UI
             follow.ShakeEnabled = s.cameraShake;
             Units.Mph = s.mph;
             ApplyTime();
-            if (atmosphere != null && atmosphere.Level != (GraphicsLevel)s.graphics) atmosphere.SetLevel((GraphicsLevel)s.graphics);
+            if (atmosphere != null && atmosphere.Level != (GraphicsLevel)s.quality) atmosphere.SetLevel((GraphicsLevel)s.quality);
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = s.cap60 ? 60 : -1;
             if (Application.isEditor) return;
-            if (s.fullScreen && Screen.fullScreenMode != FullScreenMode.FullScreenWindow)
-                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+            Vector2Int full = FullScreenSize();
+            if (s.fullScreen && (Screen.fullScreenMode != FullScreenMode.FullScreenWindow || Screen.width != full.x))
+                Screen.SetResolution(full.x, full.y, FullScreenMode.FullScreenWindow);
             else if (!s.fullScreen && Screen.fullScreenMode != FullScreenMode.Windowed)
                 Screen.SetResolution(1600, 900, FullScreenMode.Windowed);
+        }
+
+        // The display's shape with about as many pixels as 1920 x 1080. A Retina panel at its own
+        // size has nearly three times as many, which the GPU cannot fill fast enough or cool.
+        static Vector2Int FullScreenSize()
+        {
+            float aspect = Display.main.systemWidth / (float)Display.main.systemHeight;
+            int height = Mathf.Min(Display.main.systemHeight, Mathf.RoundToInt(Mathf.Sqrt(1920f * 1080f / aspect)));
+            return new Vector2Int(Mathf.RoundToInt(height * aspect), height);
         }
 
         void ApplyTime()
@@ -497,26 +509,27 @@ namespace Redline.UI
 
         void SettingsPage()
         {
-            RectTransform panel = Panel("SETTINGS", 860f, 900f);
+            RectTransform panel = Panel("SETTINGS", 860f, 1060f);
             GameSettings s = events.Records.Settings;
 
-            UiKit.Text(UiKit.Centre("VolumeLabel", panel, -190f, 300f, 340f, 40f), font, 28f, UiKit.White, TextAlignmentOptions.Left)
+            UiKit.Text(UiKit.Centre("VolumeLabel", panel, -190f, 380f, 340f, 40f), font, 28f, UiKit.White, TextAlignmentOptions.Left)
                 .text = "Master volume";
-            var percent = UiKit.Text(UiKit.Centre("VolumeValue", panel, 330f, 300f, 100f, 40f), font, 26f, UiKit.White);
+            var percent = UiKit.Text(UiKit.Centre("VolumeValue", panel, 330f, 380f, 100f, 40f), font, 26f, UiKit.White);
             percent.SetText("{0}%", Mathf.RoundToInt(s.masterVolume * 100f));
-            Slider(panel, 130f, 300f, 280f, Mathf.RoundToInt(s.masterVolume * 10f), value =>
+            Slider(panel, 130f, 380f, 280f, Mathf.RoundToInt(s.masterVolume * 10f), value =>
             {
                 Change(x => x.masterVolume = value / 10f);
                 percent.SetText("{0}%", value * 10);
             });
 
-            Toggle(panel, 220f, 1, "Motion blur", s.motionBlur ? "On" : "Off", x => x.motionBlur = !x.motionBlur);
-            Toggle(panel, 140f, 2, "Camera shake", s.cameraShake ? "On" : "Off", x => x.cameraShake = !x.cameraShake);
-            Toggle(panel, 60f, 3, "Full screen", s.fullScreen ? "On" : "Off", x => x.fullScreen = !x.fullScreen);
-            Toggle(panel, -20f, 4, "Speed units", s.mph ? "mph" : "km/h", x => x.mph = !x.mph);
-            Toggle(panel, -100f, 5, "Time of day", ((TimeOfDay)s.timeOfDay).ToString(), x => x.timeOfDay = (x.timeOfDay + 1) % 3);
-            Toggle(panel, -180f, 6, "Graphics", ((GraphicsLevel)s.graphics).ToString(), x => x.graphics = 1 - x.graphics);
-            Button(panel, "Reset progress", 0f, -280f, 380f, 64f, () => Open(MenuPage.ConfirmReset));
+            Toggle(panel, 300f, 1, "Motion blur", s.motionBlur ? "On" : "Off", x => x.motionBlur = !x.motionBlur);
+            Toggle(panel, 220f, 2, "Camera shake", s.cameraShake ? "On" : "Off", x => x.cameraShake = !x.cameraShake);
+            Toggle(panel, 140f, 3, "Full screen", s.fullScreen ? "On" : "Off", x => x.fullScreen = !x.fullScreen);
+            Toggle(panel, 60f, 4, "Speed units", s.mph ? "mph" : "km/h", x => x.mph = !x.mph);
+            Toggle(panel, -20f, 5, "Time of day", ((TimeOfDay)s.timeOfDay).ToString(), x => x.timeOfDay = (x.timeOfDay + 1) % 3);
+            Toggle(panel, -100f, 6, "Graphics", ((GraphicsLevel)s.quality).ToString(), x => x.quality = 1 - x.quality);
+            Toggle(panel, -180f, 7, "60 FPS cap", s.cap60 ? "On" : "Off", x => x.cap60 = !x.cap60);
+            Button(panel, "Reset progress", 0f, -270f, 380f, 64f, () => Open(MenuPage.ConfirmReset));
             BackButton(panel);
         }
 

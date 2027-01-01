@@ -39,7 +39,7 @@ namespace Redline.World
 
         [SerializeField] Look[] looks = new Look[3];
         [SerializeField] TimeOfDay time = TimeOfDay.Day;
-        [SerializeField] GraphicsLevel level = GraphicsLevel.High;
+        [SerializeField] GraphicsLevel level = GraphicsLevel.Medium;
 
         [Header("Scene")]
         [SerializeField] Light sun;
@@ -47,6 +47,10 @@ namespace Redline.World
         [SerializeField] Volume mediumVolume;
         [SerializeField] ReflectionProbe[] probes;
         [SerializeField] GameObject headlights;
+
+        [Header("Shadows")]
+        [SerializeField] float mediumShadowDistance = 110f;
+        [SerializeField] float highShadowDistance = 150f;
 
         [Header("Street lamps")]
         [SerializeField] Vector3[] lampHeads;
@@ -116,6 +120,19 @@ namespace Redline.World
             // Renderer 0 has screen space reflections and Surface Cache GI; renderer 1 has neither.
             var camera = Camera.main;
             if (camera != null) camera.GetUniversalAdditionalCameraData().SetRenderer(value == GraphicsLevel.Medium ? 1 : 0);
+            var pipeline = UniversalRenderPipeline.asset;
+            if (pipeline == null) return;
+            pipeline.shadowDistance = value == GraphicsLevel.Medium ? mediumShadowDistance : highShadowDistance;
+            pipeline.shadowCascadeCount = value == GraphicsLevel.Medium ? 3 : 4;
+        }
+
+        // The pipeline asset is shared with the Editor: leave it as High.
+        void OnDisable()
+        {
+            var pipeline = UniversalRenderPipeline.asset;
+            if (pipeline == null) return;
+            pipeline.shadowDistance = highShadowDistance;
+            pipeline.shadowCascadeCount = 4;
         }
 
         void Update()

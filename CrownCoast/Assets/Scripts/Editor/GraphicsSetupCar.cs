@@ -33,7 +33,7 @@ namespace Redline.EditorTools
             m.SetFloat("_Smoothness", 0.5f);
             m.SetFloat("_ClearCoat", 1f);
             m.SetFloat("_ClearCoatMask", 1f);
-            m.SetFloat("_ClearCoatSmoothness", 0.96f);
+            m.SetFloat("_ClearCoatSmoothness", 0.9f);   // any sharper and the thin bevels sparkle
             m.EnableKeyword("_CLEARCOAT");
             EditorUtility.SetDirty(m);
         }
@@ -50,7 +50,7 @@ namespace Redline.EditorTools
             glass.SetColor("_BaseColor", new Color(0.02f, 0.03f, 0.04f, 0.18f));
             glass.renderQueue = -1;
             EditorUtility.SetDirty(glass);
-            Tune("RL_Gloss_Black", new Color(0.012f, 0.012f, 0.014f), 0f, 0.72f);
+            Tune("RL_Gloss_Black", new Color(0.012f, 0.012f, 0.014f), 0f, 0.6f);
             var screen = CarMaterial("RL_Screen");
             screen.SetColor("_BaseColor", new Color(0.015f, 0.02f, 0.028f));
             screen.SetColor("_EmissionColor", new Color(0.02f, 0.07f, 0.13f));

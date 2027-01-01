@@ -278,14 +278,13 @@ namespace Redline.EditorTools
 
         static void SetUpRenderer()
         {
-            // Surface Cache GI needs readable mesh buffers and no static batching (already off).
-            EditorGraphicsSettings.defaultMeshBufferTarget = DefaultMeshBufferTarget.Raw;
-            // Medium draws with its own renderer: Surface Cache GI switched off by a volume leaves no
-            // indirect light at all, so the feature must be absent rather than disabled.
+            // Surface Cache GI is not used: it took 3 GB of memory on the 16 GB target, allocated 8 MB a
+            // frame and stopped rendering when the renderer was switched (see gfx/performance.md).
+            // Medium draws with its own renderer, without screen space reflections.
             if (AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(MediumRendererPath) == null)
                 AssetDatabase.CopyAsset(RendererPath, MediumRendererPath);
             var medium = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(MediumRendererPath);
-            RemoveFeatures(medium);
+            RemoveFeatures(medium, f => f is ScreenSpaceReflectionRendererFeature || f is SurfaceCacheGIRendererFeature);
             var pipeline = new SerializedObject(AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset"));
             var renderers = pipeline.FindProperty("m_RendererDataList");
             renderers.arraySize = 2;
@@ -294,10 +293,10 @@ namespace Redline.EditorTools
 
             var data = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(RendererPath);
             AddFeature<ScreenSpaceReflectionRendererFeature>(data, "ScreenSpaceReflection");
-            AddFeature<SurfaceCacheGIRendererFeature>(data, "SurfaceCacheGI");
+            RemoveFeatures(data, f => f is SurfaceCacheGIRendererFeature);
         }
 
-        static void RemoveFeatures(ScriptableRendererData data)
+        static void RemoveFeatures(ScriptableRendererData data, System.Func<Object, bool> unwanted)
         {
             var serialized = new SerializedObject(data);
             var features = serialized.FindProperty("m_RendererFeatures");
@@ -305,7 +304,7 @@ namespace Redline.EditorTools
             for (int i = features.arraySize - 1; i >= 0; i--)
             {
                 var feature = features.GetArrayElementAtIndex(i).objectReferenceValue;
-                if (!(feature is ScreenSpaceReflectionRendererFeature) && !(feature is SurfaceCacheGIRendererFeature)) continue;
+                if (!unwanted(feature)) continue;
                 features.GetArrayElementAtIndex(i).objectReferenceValue = null;
                 features.DeleteArrayElementAtIndex(i);
                 map.DeleteArrayElementAtIndex(i);
@@ -436,12 +435,6 @@ namespace Redline.EditorTools
             reflections.maxRaySteps.Override(32);
             reflections.minimumSmoothness.Override(0.35f);
             reflections.smoothnessFadeStart.Override(0.5f);
-
-            var indirect = Add<SurfaceCacheGIVolumeOverride>(profile);
-            indirect.enabled.Override(true);
-            indirect.volumeSize.Override(160f);
-            indirect.volumeDistanceFallback.Override(true);     // ambient light beyond the volume, not black
-            indirect.lightTransportSampleCount.Override(2);
             return profile;
         }
 
@@ -496,8 +489,13 @@ namespace Redline.EditorTools
             world.size = new Vector3(3200f, 900f, 3200f);
             world.importance = 0;
             var probes = InScene<ReflectionProbe>().ToArray();
+            // Only the world probe stays on, and it captures the sky alone: the local probes painted olive,
+            // blocky patches of verge onto the car paint. Without any probe the baked day sky is reflected
+            // even at night.
             foreach (var probe in probes)
             {
+                probe.enabled = probe == world;
+                if (probe == world) probe.cullingMask = 0;
                 probe.mode = ReflectionProbeMode.Realtime;
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
@@ -582,7 +580,7 @@ namespace Redline.EditorTools
             serialized.FindProperty("timeVolume").objectReferenceValue = timeVolume;
             serialized.FindProperty("mediumVolume").objectReferenceValue = mediumVolume;
             serialized.FindProperty("headlights").objectReferenceValue = headlights;
-            FillArray(serialized.FindProperty("probes"), probes);
+            FillArray(serialized.FindProperty("probes"), probes.Where(probe => probe.enabled).ToArray());
             FillArray(serialized.FindProperty("lampPool"), pool);
             serialized.FindProperty("lampIntensity").floatValue = 260f;
             var lampArray = serialized.FindProperty("lampHeads");
